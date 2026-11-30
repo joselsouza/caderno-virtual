@@ -75,6 +75,30 @@ export function NotebookPage() {
 
   const pdfError = pdfFailure && pdfFailure.pdfId === pdfId ? pdfFailure.message : null
 
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState<string | null>(null)
+  async function handleExport() {
+    const { notebook: nb, pages: pgs, elements } = useDoc.getState()
+    if (!nb) return
+    setExporting(true)
+    setExportError(null)
+    try {
+      let pdfBytes: ArrayBuffer | undefined
+      if (nb.kind === 'pdf' && nb.pdfId) {
+        pdfBytes = await getPdfData(nb.pdfId)
+        if (!pdfBytes && supabase && mode === 'supabase' && user) pdfBytes = await downloadPdf(supabase, user.id, nb.pdfId)
+      }
+      // pdf-lib só é carregado quando alguém exporta
+      const { exportNotebookPdf, exportFileName, downloadPdf: save } = await import('../pdf/exportPdf')
+      const bytes = await exportNotebookPdf({ notebook: nb, pages: pgs, elements, pdfBytes })
+      save(bytes, exportFileName(nb))
+    } catch (e) {
+      setExportError(`Não foi possível exportar: ${e instanceof Error ? e.message : e}`)
+    } finally {
+      setExporting(false)
+    }
+  }
+
   // Zoom inicial: página na largura da tela
   useEffect(() => {
     const el = scrollRef.current
@@ -165,8 +189,8 @@ export function NotebookPage() {
 
   return (
     <div className="editor">
-      <Toolbar title={notebook?.title ?? ''} onBack={() => navigate('/')} />
-      {(error || pdfError) && <div className="banner error" role="alert">{error ?? pdfError}</div>}
+      <Toolbar title={notebook?.title ?? ''} onBack={() => navigate('/')} onExport={handleExport} exporting={exporting} />
+      {(error || pdfError || exportError) && <div className="banner error" role="alert">{error ?? pdfError ?? exportError}</div>}
       <div ref={scrollRef} className="pages-scroll" style={{ touchAction: fingerDraws ? 'none' : 'pan-x pan-y' }}>
         <div ref={pagesRef} className="pages">
           {status !== 'ready' && <p className="muted">Abrindo…</p>}

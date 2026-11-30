@@ -47,7 +47,12 @@ function Sizes({ sizes, value, onChange, scale }: { sizes: number[]; value: numb
   )
 }
 
-export function Toolbar({ title, onBack }: { title: string; onBack: () => void }) {
+export function Toolbar({ title, onBack, onExport, exporting }: {
+  title: string
+  onBack: () => void
+  onExport: () => void
+  exporting: boolean
+}) {
   const { tool, setTool, pen, setPen, highlighter, setHighlighter, eraserSize, setEraserSize, fingerDraws, setFingerDraws, zoom, setZoom } = useEditor()
   const undo = useDoc((s) => s.undo)
   const redo = useDoc((s) => s.redo)
@@ -79,6 +84,10 @@ export function Toolbar({ title, onBack }: { title: string; onBack: () => void }
           <button className="zoom-value" onClick={() => setZoom(1)} title="Voltar para 100%">{Math.round(zoom * 100)}%</button>
           <button className="icon-btn" onClick={() => setZoom(zoom + 0.1)} aria-label="Aumentar zoom"><Icon name="plus" size={18} /></button>
         </div>
+
+        <button className="btn export-btn" onClick={onExport} disabled={exporting} title="Exportar PDF com as anotações">
+          <Icon name="download" size={18} /> {exporting ? 'Gerando…' : 'Exportar PDF'}
+        </button>
 
         <button className={`icon-btn${fingerDraws ? ' active' : ''}`} aria-pressed={fingerDraws}
           onClick={() => setFingerDraws(!fingerDraws)} title="Desenhar com o dedo" aria-label="Desenhar com o dedo">

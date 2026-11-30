@@ -241,3 +241,4 @@ textarea.text-el { border-color: var(--text); }
 .eraser-option.active { background: var(--text); border-color: var(--text); color: #fff; }
 .eraser-dot { display: block; border-radius: 50%; border: 1.5px solid currentColor; background: transparent; flex: none; }
 .layer.live.tool-eraser { cursor: none; }
+.export-btn { height: 40px; font-size: 14px; }
