@@ -17,6 +17,7 @@ const paths: Record<string, string> = {
   cloud: 'M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 10a4 4 0 0 1 0 8H7z',
   check: 'M5 12l5 5L20 7',
   download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
+  folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
 }
 
 export type IconName = keyof typeof paths

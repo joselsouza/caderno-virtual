@@ -16,6 +16,7 @@ export function AppRoutes() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/" element={<ProtectedRoute><LibraryPage /></ProtectedRoute>} />
+      <Route path="/pasta/:folderId" element={<ProtectedRoute><LibraryPage /></ProtectedRoute>} />
       <Route path="/caderno/:id" element={<ProtectedRoute><NotebookPage /></ProtectedRoute>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

@@ -1,16 +1,37 @@
-import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useAuth } from '../auth/context'
-import { createNotebook, createPdfNotebook, deleteNotebook, listNotebooks, updateNotebook } from '../db/repo'
-import type { Notebook, PaperType } from '../db/types'
+import {
+  createFolder, createNotebook, createPdfNotebook, deleteFolder, deleteNotebook, listFolders, listNotebooks,
+  moveNotebook, renameFolder, updateNotebook,
+} from '../db/repo'
+import type { Folder, Notebook, PaperType } from '../db/types'
 import { Icon } from '../components/Icon'
 import { Logo } from '../components/Logo'
 import { COVER_COLORS, coverName, isLightColor, normalizeCover } from '../lib/covers'
 import { Modal } from '../components/Modal'
 import { SyncBadge } from '../components/SyncBadge'
 
-type Dialog = { kind: 'new' } | { kind: 'edit'; notebook: Notebook } | { kind: 'delete'; notebook: Notebook } | null
+type Dialog =
+  | { kind: 'new' }
+  | { kind: 'edit'; notebook: Notebook }
+  | { kind: 'delete'; notebook: Notebook }
+  | { kind: 'move'; notebook: Notebook }
+  | { kind: 'newFolder' }
+  | { kind: 'renameFolder'; folder: Folder }
+  | { kind: 'deleteFolder'; folder: Folder }
+  | null
+
+/** Fecha um menu ao tocar fora dele. */
+function useClickOutside(ref: RefObject<HTMLElement | null>, open: boolean, close: () => void) {
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && close()
+    document.addEventListener('pointerdown', onDown)
+    return () => document.removeEventListener('pointerdown', onDown)
+  }, [ref, open, close])
+}
 
 const dateFmt = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
@@ -102,17 +123,85 @@ function NotebookForm({ initial, showPaper, submitLabel, onSubmit, onCancel }: {
   )
 }
 
-function NotebookCard({ notebook, onOpen, onEdit, onDelete }: {
-  notebook: Notebook; onOpen: () => void; onEdit: () => void; onDelete: () => void
+function NameForm({ initial, label, submitLabel, placeholder, onSubmit, onCancel }: {
+  initial: string
+  label: string
+  submitLabel: string
+  placeholder: string
+  onSubmit: (name: string) => Promise<void>
+  onCancel: () => void
+}) {
+  const [name, setName] = useState(initial)
+  const [busy, setBusy] = useState(false)
+  return (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault()
+        setBusy(true)
+        try {
+          await onSubmit(name)
+        } finally {
+          setBusy(false)
+        }
+      }}
+    >
+      <label className="field">
+        {label}
+        <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={placeholder} maxLength={80} />
+      </label>
+      <div className="modal-actions">
+        <button type="button" className="btn" onClick={onCancel}>Cancelar</button>
+        <button type="submit" className="btn primary" disabled={busy}>{submitLabel}</button>
+      </div>
+    </form>
+  )
+}
+
+function FolderArt() {
+  return (
+    <svg viewBox="0 0 120 90" aria-hidden="true">
+      <path d="M6 16a8 8 0 0 1 8-8h28c2 0 4 .8 5.5 2.3L56 18h50a8 8 0 0 1 8 8v48a8 8 0 0 1-8 8H14a8 8 0 0 1-8-8z" fill="#111111" />
+      <path d="M6 32a8 8 0 0 1 8-8h92a8 8 0 0 1 8 8v42a8 8 0 0 1-8 8H14a8 8 0 0 1-8-8z" fill="#2b2b2b" />
+    </svg>
+  )
+}
+
+function FolderCard({ folder, count, onOpen, onRename, onDelete }: {
+  folder: Folder; count: number; onOpen: () => void; onRename: () => void; onDelete: () => void
 }) {
   const [menu, setMenu] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!menu) return
-    const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setMenu(false)
-    document.addEventListener('pointerdown', close)
-    return () => document.removeEventListener('pointerdown', close)
-  }, [menu])
+  useClickOutside(ref, menu, () => setMenu(false))
+  return (
+    <div className="card folder-card" ref={ref}>
+      <button className="folder-art" onClick={onOpen} aria-label={`Abrir pasta ${folder.name}`}>
+        <FolderArt />
+      </button>
+      <div className="card-info">
+        <div>
+          <h3 title={folder.name}>{folder.name}</h3>
+          <p className="muted small">{count === 1 ? '1 caderno' : `${count} cadernos`}</p>
+        </div>
+        <button className="icon-btn" onClick={() => setMenu((m) => !m)} aria-label="Opções da pasta" aria-expanded={menu}>
+          <Icon name="more" />
+        </button>
+      </div>
+      {menu && (
+        <div className="menu card-menu" role="menu">
+          <button role="menuitem" onClick={() => { setMenu(false); onRename() }}>Renomear</button>
+          <button role="menuitem" className="danger" onClick={() => { setMenu(false); onDelete() }}>Excluir pasta</button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function NotebookCard({ notebook, onOpen, onEdit, onMove, onDelete }: {
+  notebook: Notebook; onOpen: () => void; onEdit: () => void; onMove: () => void; onDelete: () => void
+}) {
+  const [menu, setMenu] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useClickOutside(ref, menu, () => setMenu(false))
 
   return (
     <div className="card" ref={ref}>
@@ -135,6 +224,7 @@ function NotebookCard({ notebook, onOpen, onEdit, onDelete }: {
           <button role="menuitem" onClick={() => { setMenu(false); onEdit() }}>
             {notebook.kind === 'pdf' ? 'Renomear' : 'Editar nome, capa e folha'}
           </button>
+          <button role="menuitem" onClick={() => { setMenu(false); onMove() }}>Mover para pasta</button>
           <button role="menuitem" className="danger" onClick={() => { setMenu(false); onDelete() }}>Excluir</button>
         </div>
       )}
@@ -142,24 +232,66 @@ function NotebookCard({ notebook, onOpen, onEdit, onDelete }: {
   )
 }
 
+function MoveForm({ notebook, folders, onSubmit, onCancel }: {
+  notebook: Notebook; folders: Folder[]; onSubmit: (folderId: string | null) => Promise<void>; onCancel: () => void
+}) {
+  const [target, setTarget] = useState<string | null>(notebook.folderId ?? null)
+  const options = [{ id: null as string | null, name: 'Meus cadernos (sem pasta)' }, ...folders.map((f) => ({ id: f.id as string | null, name: f.name }))]
+  return (
+    <>
+      <div className="move-list" role="radiogroup" aria-label="Pasta de destino">
+        {options.map((o) => (
+          <button key={o.id ?? 'root'} type="button" role="radio" aria-checked={target === o.id}
+            className={`move-option${target === o.id ? ' active' : ''}`} onClick={() => setTarget(o.id)}>
+            {o.id ? <span className="move-icon"><FolderArt /></span> : <Logo size={22} />}
+            {o.name}
+          </button>
+        ))}
+      </div>
+      {folders.length === 0 && (
+        <p className="muted small">Você ainda não tem pastas. Crie uma em <strong>+ Novo → Nova pasta</strong>.</p>
+      )}
+      <div className="modal-actions">
+        <button type="button" className="btn" onClick={onCancel}>Cancelar</button>
+        <button type="button" className="btn primary" disabled={target === (notebook.folderId ?? null)}
+          onClick={() => onSubmit(target)}>Mover</button>
+      </div>
+    </>
+  )
+}
+
 export function LibraryPage() {
   const { user, signOut } = useAuth()
   const navigate = useNavigate()
+  const { folderId: folderParam } = useParams()
+  const folderId = folderParam ?? null
   const userId = user!.id
-  const notebooks = useLiveQuery(() => listNotebooks(userId), [userId])
+  const folders = useLiveQuery(() => listFolders(userId), [userId])
+  const allNotebooks = useLiveQuery(() => listNotebooks(userId), [userId])
   const [dialog, setDialog] = useState<Dialog>(null)
   const [newMenu, setNewMenu] = useState(false)
   const [importing, setImporting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const newRef = useRef<HTMLDivElement>(null)
+  useClickOutside(newRef, newMenu, () => setNewMenu(false))
 
+  const folder = folderId ? folders?.find((f) => f.id === folderId) : undefined
+  const folderIds = useMemo(() => new Set((folders ?? []).map((f) => f.id)), [folders])
+  // caderno cuja pasta não existe mais (ex.: excluída em outro aparelho) aparece fora de pasta
+  const folderOf = (n: Notebook) => (n.folderId && folderIds.has(n.folderId) ? n.folderId : null)
+  const notebooks = allNotebooks?.filter((n) => folderOf(n) === folderId)
+  const counts = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const n of allNotebooks ?? []) if (n.folderId) m.set(n.folderId, (m.get(n.folderId) ?? 0) + 1)
+    return m
+  }, [allNotebooks])
+  const loading = folders === undefined || allNotebooks === undefined
+
+  // pasta aberta foi excluída (aqui ou em outro aparelho): volta para o início
   useEffect(() => {
-    if (!newMenu) return
-    const close = (e: PointerEvent) => !newRef.current?.contains(e.target as Node) && setNewMenu(false)
-    document.addEventListener('pointerdown', close)
-    return () => document.removeEventListener('pointerdown', close)
-  }, [newMenu])
+    if (folderId && folders && !folder) navigate('/', { replace: true })
+  }, [folderId, folders, folder, navigate])
 
   async function importPdf(file: File) {
     setImporting(true)
@@ -175,6 +307,7 @@ export function LibraryPage() {
         fileName: file.name,
         data: buffer,
         pageSizes,
+        folderId,
       })
       navigate(`/caderno/${nb.id}`)
     } catch (e) {
@@ -184,12 +317,29 @@ export function LibraryPage() {
     }
   }
 
+  const showFolders = !folderId && (folders?.length ?? 0) > 0
+  const empty = !loading && (notebooks?.length ?? 0) === 0 && !showFolders
+
   return (
     <div className="library">
       <header className="library-header">
         <div className="library-title">
-          <Logo size={36} />
-          <h1>Meus cadernos</h1>
+          {folder ? (
+            <>
+              <button className="icon-btn" onClick={() => navigate('/')} aria-label="Voltar para Meus cadernos">
+                <Icon name="back" />
+              </button>
+              <div>
+                <p className="breadcrumb">Meus cadernos</p>
+                <h1>{folder.name}</h1>
+              </div>
+            </>
+          ) : (
+            <>
+              <Logo size={36} />
+              <h1>Meus cadernos</h1>
+            </>
+          )}
         </div>
         <div className="library-actions">
           <SyncBadge />
@@ -199,6 +349,11 @@ export function LibraryPage() {
             </button>
             {newMenu && (
               <div className="menu" role="menu">
+                {!folderId && (
+                  <button role="menuitem" onClick={() => { setNewMenu(false); setDialog({ kind: 'newFolder' }) }}>
+                    <Icon name="folder" size={18} /> Nova pasta
+                  </button>
+                )}
                 <button role="menuitem" onClick={() => { setNewMenu(false); setDialog({ kind: 'new' }) }}>
                   <Icon name="book" size={18} /> Novo caderno
                 </button>
@@ -230,37 +385,71 @@ export function LibraryPage() {
 
       {error && <div className="banner error" role="alert">{error}</div>}
 
-      {notebooks === undefined ? (
+      {loading ? (
         <p className="muted pad">Carregando…</p>
-      ) : notebooks.length === 0 ? (
+      ) : empty ? (
         <div className="empty-state">
-          <Icon name="book" size={40} />
-          <p>Nenhum caderno ainda.</p>
-          <p className="muted">Toque em <strong>+ Novo</strong> para criar um caderno ou abrir um PDF.</p>
+          <Icon name={folderId ? 'folder' : 'book'} size={40} />
+          {folderId ? (
+            <>
+              <p>Esta pasta está vazia.</p>
+              <p className="muted">Toque em <strong>+ Novo</strong> para criar um caderno aqui, ou use <strong>Mover para pasta</strong> no menu ⋯ de um caderno.</p>
+            </>
+          ) : (
+            <>
+              <p>Nenhum caderno ainda.</p>
+              <p className="muted">Toque em <strong>+ Novo</strong> para criar uma pasta, um caderno ou abrir um PDF.</p>
+            </>
+          )}
         </div>
       ) : (
-        <div className="grid">
-          {notebooks.map((nb) => (
-            <NotebookCard
-              key={nb.id}
-              notebook={nb}
-              onOpen={() => navigate(`/caderno/${nb.id}`)}
-              onEdit={() => setDialog({ kind: 'edit', notebook: nb })}
-              onDelete={() => setDialog({ kind: 'delete', notebook: nb })}
-            />
-          ))}
-        </div>
+        <>
+          {showFolders && (
+            <section aria-label="Pastas">
+              <h2 className="section-title">Pastas</h2>
+              <div className="grid">
+                {folders!.map((f) => (
+                  <FolderCard
+                    key={f.id}
+                    folder={f}
+                    count={counts.get(f.id) ?? 0}
+                    onOpen={() => navigate(`/pasta/${f.id}`)}
+                    onRename={() => setDialog({ kind: 'renameFolder', folder: f })}
+                    onDelete={() => setDialog({ kind: 'deleteFolder', folder: f })}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+          {(notebooks?.length ?? 0) > 0 && (
+            <section aria-label="Cadernos">
+              {showFolders && <h2 className="section-title">Cadernos</h2>}
+              <div className="grid">
+                {notebooks!.map((nb) => (
+                  <NotebookCard
+                    key={nb.id}
+                    notebook={nb}
+                    onOpen={() => navigate(`/caderno/${nb.id}`)}
+                    onEdit={() => setDialog({ kind: 'edit', notebook: nb })}
+                    onMove={() => setDialog({ kind: 'move', notebook: nb })}
+                    onDelete={() => setDialog({ kind: 'delete', notebook: nb })}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+        </>
       )}
 
       {dialog?.kind === 'new' && (
-        <Modal title="Novo caderno" onClose={() => setDialog(null)}>
+        <Modal title={folder ? `Novo caderno em "${folder.name}"` : 'Novo caderno'} onClose={() => setDialog(null)}>
           <NotebookForm
             initial={{ title: '', paper: 'grid', cover: COVER_COLORS[0].color }}
             showPaper
             submitLabel="Criar"
             onCancel={() => setDialog(null)}
             onSubmit={async (v) => {
-              const nb = await createNotebook(userId, v)
+              const nb = await createNotebook(userId, { ...v, folderId })
               setDialog(null)
               navigate(`/caderno/${nb.id}`)
             }}
@@ -281,6 +470,19 @@ export function LibraryPage() {
           />
         </Modal>
       )}
+      {dialog?.kind === 'move' && (
+        <Modal title={`Mover "${dialog.notebook.title}"`} onClose={() => setDialog(null)}>
+          <MoveForm
+            notebook={dialog.notebook}
+            folders={folders ?? []}
+            onCancel={() => setDialog(null)}
+            onSubmit={async (target) => {
+              await moveNotebook(dialog.notebook.id, target)
+              setDialog(null)
+            }}
+          />
+        </Modal>
+      )}
       {dialog?.kind === 'delete' && (
         <Modal title="Excluir caderno?" onClose={() => setDialog(null)}>
           <p>
@@ -296,6 +498,56 @@ export function LibraryPage() {
               }}
             >
               Excluir
+            </button>
+          </div>
+        </Modal>
+      )}
+      {dialog?.kind === 'newFolder' && (
+        <Modal title="Nova pasta" onClose={() => setDialog(null)}>
+          <NameForm
+            initial=""
+            label="Nome da pasta"
+            placeholder="Ex.: Concurso Público"
+            submitLabel="Criar pasta"
+            onCancel={() => setDialog(null)}
+            onSubmit={async (name) => {
+              await createFolder(userId, name)
+              setDialog(null)
+            }}
+          />
+        </Modal>
+      )}
+      {dialog?.kind === 'renameFolder' && (
+        <Modal title="Renomear pasta" onClose={() => setDialog(null)}>
+          <NameForm
+            initial={dialog.folder.name}
+            label="Nome da pasta"
+            placeholder="Nome da pasta"
+            submitLabel="Salvar"
+            onCancel={() => setDialog(null)}
+            onSubmit={async (name) => {
+              await renameFolder(dialog.folder.id, name)
+              setDialog(null)
+            }}
+          />
+        </Modal>
+      )}
+      {dialog?.kind === 'deleteFolder' && (
+        <Modal title="Excluir pasta?" onClose={() => setDialog(null)}>
+          <p>
+            A pasta <strong>{dialog.folder.name}</strong> será excluída. Os cadernos que estão nela{' '}
+            <strong>não serão apagados</strong>: eles voltam para Meus cadernos.
+          </p>
+          <div className="modal-actions">
+            <button className="btn" onClick={() => setDialog(null)}>Cancelar</button>
+            <button
+              className="btn danger"
+              onClick={async () => {
+                await deleteFolder(dialog.folder.id)
+                setDialog(null)
+              }}
+            >
+              Excluir pasta
             </button>
           </div>
         </Modal>

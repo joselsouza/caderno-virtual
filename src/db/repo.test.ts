@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from './db'
 import {
-  A4, addPage, createNotebook, createPdfNotebook, deleteNotebook, getNotebook, listElements,
+  A4, addPage, createFolder, createNotebook, deleteFolder, getFolder, listFolders, moveNotebook, renameFolder,
+  createNotebook as _create, createPdfNotebook, deleteNotebook, getNotebook, listElements,
   listNotebooks, listPages, saveElements, updateNotebook,
 } from './repo'
 import type { PageElement } from './types'
@@ -100,5 +101,43 @@ describe('repositório local', () => {
     expect(await getNotebook(nb.id)).toBeUndefined()
     expect((await db.pages.get(page.id))?.deleted).toBe(1)
     expect((await db.elements.get('e1'))?.deleted).toBe(1)
+  })
+})
+
+describe('pastas', () => {
+  it('cria, lista em ordem alfabética e renomeia', async () => {
+    await createFolder('u1', 'TI')
+    const c = await createFolder('u1', '  Concurso Público ')
+    await createFolder('u2', 'De outro usuário')
+    expect((await listFolders('u1')).map((f) => f.name)).toEqual(['Concurso Público', 'TI'])
+    await renameFolder(c.id, 'Concursos')
+    expect((await getFolder(c.id))?.name).toBe('Concursos')
+    expect((await createFolder('u1', '   ')).name).toBe('Nova pasta')
+  })
+
+  it('cria caderno e PDF direto dentro da pasta e move entre pastas', async () => {
+    const ti = await createFolder('u1', 'TI')
+    const conc = await createFolder('u1', 'Concurso')
+    const nb = await createNotebook('u1', { title: 'Redes', paper: 'grid', folderId: ti.id })
+    const pdf = await createPdfNotebook('u1', {
+      title: 'Edital', fileName: 'e.pdf', data: new ArrayBuffer(4), pageSizes: [{ width: 1, height: 1 }], folderId: conc.id,
+    })
+    const solto = await createNotebook('u1', { title: 'Solto', paper: 'plain' })
+    expect(nb.folderId).toBe(ti.id)
+    expect(pdf.folderId).toBe(conc.id)
+    expect(solto.folderId).toBeNull()
+    await moveNotebook(nb.id, conc.id)
+    expect((await getNotebook(nb.id))?.folderId).toBe(conc.id)
+    await moveNotebook(nb.id, null)
+    expect((await getNotebook(nb.id))).toMatchObject({ folderId: null, dirty: 1 })
+  })
+
+  it('excluir pasta não apaga os cadernos: eles voltam para fora de pasta', async () => {
+    const f = await createFolder('u1', 'TI')
+    const nb = await createNotebook('u1', { title: 'Redes', paper: 'grid', folderId: f.id })
+    await deleteFolder(f.id)
+    expect(await listFolders('u1')).toHaveLength(0)
+    expect(await getFolder(f.id)).toBeUndefined()
+    expect(await getNotebook(nb.id)).toMatchObject({ folderId: null, deleted: 0, dirty: 1 })
   })
 })

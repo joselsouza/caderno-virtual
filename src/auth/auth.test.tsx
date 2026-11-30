@@ -116,3 +116,63 @@ describe('cadernos (modo local de desenvolvimento)', () => {
     expect(nb).toMatchObject({ title: 'Anotações de Física', paper: 'grid', cover: '#7a1f2b', userId: 'local' })
   })
 })
+
+describe('pastas (modo local de desenvolvimento)', () => {
+  it('cria pasta, cria caderno dentro, move outro para ela e exclui sem perder cadernos', async () => {
+    const u = userEvent.setup()
+    renderApp('/', { client: null, localModeAllowed: true })
+    await u.click(await screen.findByText(/continuar sem conta/i))
+
+    // nova pasta
+    await u.click(await screen.findByRole('button', { name: /novo/i }))
+    await u.click(screen.getByRole('menuitem', { name: /nova pasta/i }))
+    await u.type(screen.getByLabelText('Nome da pasta'), 'Concurso Público')
+    await u.click(screen.getByRole('button', { name: 'Criar pasta' }))
+    expect(await screen.findByText('0 cadernos')).toBeInTheDocument()
+
+    // entra na pasta e cria um caderno lá dentro
+    await u.click(screen.getByRole('button', { name: 'Abrir pasta Concurso Público' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Concurso Público' })).toBeInTheDocument()
+    expect(screen.getByText('Esta pasta está vazia.')).toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: /novo/i }))
+    expect(screen.queryByRole('menuitem', { name: /nova pasta/i })).not.toBeInTheDocument()
+    await u.click(screen.getByRole('menuitem', { name: /novo caderno/i }))
+    await u.type(screen.getByLabelText('Nome'), 'Português')
+    await u.click(screen.getByRole('button', { name: 'Criar' }))
+    await screen.findByRole('heading', { level: 1, name: 'Português' })
+
+    // voltar do editor cai dentro da pasta
+    await u.click(screen.getByRole('button', { name: 'Voltar aos cadernos' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Concurso Público' })).toBeInTheDocument()
+    expect(await screen.findByText('Português')).toBeInTheDocument()
+
+    // na raiz: a pasta mostra 1 caderno e o caderno não aparece solto
+    await u.click(screen.getByRole('button', { name: 'Voltar para Meus cadernos' }))
+    expect(await screen.findByText('1 caderno')).toBeInTheDocument()
+    expect(screen.queryByText('Português')).not.toBeInTheDocument()
+
+    // cria um caderno solto e move para a pasta
+    await u.click(screen.getByRole('button', { name: /novo/i }))
+    await u.click(screen.getByRole('menuitem', { name: /novo caderno/i }))
+    await u.type(screen.getByLabelText('Nome'), 'Direito')
+    await u.click(screen.getByRole('button', { name: 'Criar' }))
+    await screen.findByRole('heading', { level: 1, name: 'Direito' })
+    await u.click(screen.getByRole('button', { name: 'Voltar aos cadernos' }))
+    await screen.findByRole('heading', { level: 3, name: 'Direito' })
+    await u.click(screen.getByRole('button', { name: 'Opções do caderno' }))
+    await u.click(screen.getByRole('menuitem', { name: 'Mover para pasta' }))
+    await u.click(screen.getByRole('radio', { name: /concurso público/i }))
+    await u.click(screen.getByRole('button', { name: 'Mover' }))
+    expect(await screen.findByText('2 cadernos')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 3, name: 'Direito' })).not.toBeInTheDocument()
+
+    // excluir a pasta devolve os cadernos para a raiz
+    await u.click(screen.getByRole('button', { name: 'Opções da pasta' }))
+    await u.click(screen.getByRole('menuitem', { name: 'Excluir pasta' }))
+    expect(screen.getByText(/não serão apagados/)).toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: 'Excluir pasta' }))
+    expect(await screen.findByRole('heading', { level: 3, name: 'Direito' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 3, name: 'Português' })).toBeInTheDocument()
+    expect(screen.queryByText('Pastas')).not.toBeInTheDocument()
+  })
+})

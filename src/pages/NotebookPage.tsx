@@ -192,7 +192,7 @@ export function NotebookPage() {
 
   return (
     <div className="editor">
-      <Toolbar title={notebook?.title ?? ''} onBack={() => navigate('/')} onExport={handleExport} exporting={exporting} />
+      <Toolbar title={notebook?.title ?? ''} onBack={() => navigate(notebook?.folderId ? `/pasta/${notebook.folderId}` : '/')} onExport={handleExport} exporting={exporting} />
       {(error || pdfError || exportError) && <div className="banner error" role="alert">{error ?? pdfError ?? exportError}</div>}
       <div ref={scrollRef} className="pages-scroll" style={{ touchAction: fingerDraws ? 'none' : 'pan-x pan-y' }}>
         <div ref={pagesRef} className="pages">

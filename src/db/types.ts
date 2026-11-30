@@ -12,8 +12,15 @@ export interface SyncFields {
   dirty: 0 | 1
 }
 
+export interface Folder extends SyncFields {
+  id: string
+  name: string
+}
+
 export interface Notebook extends SyncFields {
   id: string
+  /** Pasta onde o caderno está; null (ou ausente, em dados antigos) = fora de pasta. */
+  folderId?: string | null
   title: string
   kind: NotebookKind
   paper: PaperType

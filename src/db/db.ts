@@ -1,7 +1,8 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { Meta, Notebook, Page, PageElement, PdfFile } from './types'
+import type { Folder, Meta, Notebook, Page, PageElement, PdfFile } from './types'
 
 export class CadernoDB extends Dexie {
+  folders!: EntityTable<Folder, 'id'>
   notebooks!: EntityTable<Notebook, 'id'>
   pages!: EntityTable<Page, 'id'>
   elements!: EntityTable<PageElement, 'id'>
@@ -17,6 +18,8 @@ export class CadernoDB extends Dexie {
       pdfs: 'id, userId, uploaded',
       meta: 'key',
     })
+    // v2: pastas
+    this.version(2).stores({ folders: 'id, userId, dirty' })
   }
 }
 

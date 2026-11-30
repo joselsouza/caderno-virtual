@@ -1,7 +1,7 @@
 import { normalizeCover } from '../lib/covers'
 import { newId } from '../lib/id'
 import { db } from './db'
-import type { Notebook, Page, PageElement, PaperType } from './types'
+import type { Folder, Notebook, Page, PageElement, PaperType } from './types'
 
 export const A4 = { width: 595.28, height: 841.89 } as const
 
@@ -32,6 +32,46 @@ function makePage(
   }
 }
 
+/* ---------- Pastas ---------- */
+
+export async function listFolders(userId: string): Promise<Folder[]> {
+  const rows = await db.folders.where('userId').equals(userId).toArray()
+  return rows.filter((f) => !f.deleted).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }))
+}
+
+export async function getFolder(id: string): Promise<Folder | undefined> {
+  const f = await db.folders.get(id)
+  return f && !f.deleted ? f : undefined
+}
+
+export async function createFolder(userId: string, name: string): Promise<Folder> {
+  const folder: Folder = { ...syncBase(userId), id: newId(), name: name.trim() || 'Nova pasta' }
+  await db.folders.add(folder)
+  return folder
+}
+
+export async function renameFolder(id: string, name: string): Promise<void> {
+  const f = await db.folders.get(id)
+  if (!f) throw new Error('Pasta não encontrada.')
+  await db.folders.put({ ...f, name: name.trim() || f.name, updatedAt: now(), dirty: 1 })
+}
+
+/** Exclui a pasta; os cadernos dela voltam para "Meus cadernos" (nada é apagado). */
+export async function deleteFolder(id: string): Promise<void> {
+  const t = now()
+  await db.transaction('rw', db.folders, db.notebooks, async () => {
+    await db.folders.update(id, { deleted: 1, dirty: 1, updatedAt: t })
+    await db.notebooks.filter((n) => n.folderId === id).modify({ folderId: null, dirty: 1, updatedAt: t })
+  })
+}
+
+export async function moveNotebook(id: string, folderId: string | null): Promise<void> {
+  await db.notebooks.update(id, { folderId, dirty: 1, updatedAt: now() })
+}
+
+/* ---------- Cadernos ---------- */
+
+/** Todos os cadernos do usuário (qualquer pasta), mais recentes primeiro. */
 export async function listNotebooks(userId: string): Promise<Notebook[]> {
   const rows = await db.notebooks.where('userId').equals(userId).toArray()
   return rows.filter((n) => !n.deleted).sort((a, b) => b.updatedAt - a.updatedAt)
@@ -44,11 +84,12 @@ export async function getNotebook(id: string): Promise<Notebook | undefined> {
 
 export async function createNotebook(
   userId: string,
-  input: { title: string; paper: PaperType; cover?: string },
+  input: { title: string; paper: PaperType; cover?: string; folderId?: string | null },
 ): Promise<Notebook> {
   const notebook: Notebook = {
     ...syncBase(userId),
     id: newId(),
+    folderId: input.folderId ?? null,
     title: input.title.trim() || 'Sem título',
     kind: 'notebook',
     paper: input.paper,
@@ -65,7 +106,13 @@ export async function createNotebook(
 
 export async function createPdfNotebook(
   userId: string,
-  input: { title: string; fileName: string; data: ArrayBuffer; pageSizes: { width: number; height: number }[] },
+  input: {
+    title: string
+    fileName: string
+    data: ArrayBuffer
+    pageSizes: { width: number; height: number }[]
+    folderId?: string | null
+  },
 ): Promise<Notebook> {
   if (input.pageSizes.length === 0) throw new Error('O PDF não tem páginas.')
   const pdfId = newId()
@@ -73,6 +120,7 @@ export async function createPdfNotebook(
     ...syncBase(userId),
     id: newId(),
     title: input.title.trim() || input.fileName.replace(/\.pdf$/i, '') || 'PDF',
+    folderId: input.folderId ?? null,
     kind: 'pdf',
     paper: 'plain',
     cover: null,

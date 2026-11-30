@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { db } from '../db/db'
-import { createNotebook, createPdfNotebook, listNotebooks, listPages, updateNotebook } from '../db/repo'
+import { createFolder, createNotebook, createPdfNotebook, listFolders, listNotebooks, listPages, updateNotebook } from '../db/repo'
 import { notebookToRow, rowToNotebook, shouldApplyRemote } from './mapping'
 import { downloadPdf, pdfPath, syncNow } from './sync'
 
@@ -9,7 +9,7 @@ type Row = Record<string, unknown> & { id: string; server_updated_at?: string }
 
 /** Supabase em memória: só o que a sincronização usa. */
 function fakeSupabase() {
-  const tables: Record<string, Row[]> = { notebooks: [], pages: [], elements: [] }
+  const tables: Record<string, Row[]> = { folders: [], notebooks: [], pages: [], elements: [] }
   const files: Record<string, Blob> = {}
   let clock = 0
   const client = {
@@ -109,6 +109,20 @@ describe('syncNow', () => {
     const bytes = await downloadPdf(client, 'u1', pdfNb.pdfId!)
     expect(new TextDecoder().decode(bytes)).toBe('%PDF-1.7')
     expect(await db.pdfs.get(pdfNb.pdfId!)).toMatchObject({ uploaded: 1, userId: 'u1', size: 8 })
+  })
+
+  it('pastas e a pasta de cada caderno chegam ao outro aparelho', async () => {
+    const { client, tables } = fakeSupabase()
+    const ti = await createFolder('u1', 'TI')
+    await createNotebook('u1', { title: 'Redes', paper: 'grid', folderId: ti.id })
+    await syncNow(client, 'u1')
+    expect(tables.folders.map((r) => r.name)).toEqual(['TI'])
+    expect(tables.notebooks[0].folder_id).toBe(ti.id)
+
+    await Promise.all(db.tables.map((t) => t.clear()))
+    await syncNow(client, 'u1')
+    expect((await listFolders('u1')).map((f) => f.name)).toEqual(['TI'])
+    expect((await listNotebooks('u1'))[0]).toMatchObject({ title: 'Redes', folderId: ti.id })
   })
 
   it('uma segunda sincronização não baixa de novo o que já tem', async () => {

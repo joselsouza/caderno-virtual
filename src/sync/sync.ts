@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Table } from 'dexie'
 import { db } from '../db/db'
 import {
-  elementToRow, notebookToRow, pageToRow, rowToElement, rowToNotebook, rowToPage, shouldApplyRemote,
+  elementToRow, folderToRow, notebookToRow, rowToFolder, pageToRow, rowToElement, rowToNotebook, rowToPage, shouldApplyRemote,
 } from './mapping'
 
 export const PDF_BUCKET = 'pdfs'
@@ -13,7 +13,7 @@ export const pdfPath = (userId: string, pdfId: string) => `${userId}/${pdfId}.pd
 type Syncable = { id: string; userId: string; dirty: 0 | 1; updatedAt: number }
 
 interface SyncSpec {
-  remote: 'notebooks' | 'pages' | 'elements'
+  remote: 'folders' | 'notebooks' | 'pages' | 'elements'
   local: Table<Syncable, string>
   toRow: (l: Syncable) => object
   fromRow: (r: unknown) => Syncable
@@ -21,6 +21,7 @@ interface SyncSpec {
 
 // As três tabelas seguem o mesmo protocolo; o cast apaga só a diferença de tipos entre elas.
 const specs = (): SyncSpec[] => [
+  { remote: 'folders', local: db.folders, toRow: folderToRow, fromRow: rowToFolder },
   { remote: 'notebooks', local: db.notebooks, toRow: notebookToRow, fromRow: rowToNotebook },
   { remote: 'pages', local: db.pages, toRow: pageToRow, fromRow: rowToPage },
   { remote: 'elements', local: db.elements, toRow: elementToRow, fromRow: rowToElement },
