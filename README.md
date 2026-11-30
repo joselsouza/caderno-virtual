@@ -115,6 +115,9 @@ A caneta desenha, um dedo rola e dois dedos dão zoom. O botão de mão na barra
 O app é publicado no Worker **`meucaderno`** (arquivos estáticos de `dist/`, configurado em `wrangler.jsonc`),
 ligado a este repositório: cada push no `main` dispara um build.
 
+**Endereço:** https://meucaderno.joseluisneto.com.br (domínio próprio, `routes` no `wrangler.jsonc`).
+O endereço `https://meucaderno.joselsouza2.workers.dev` continua ativo (`workers_dev: true`).
+
 - **Variáveis:** `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` em **Settings → Build → Variables and secrets**.
   Elas são usadas *durante o build* (o Vite grava os valores no JavaScript); as variáveis da seção
   "Variables and Secrets" do topo só existem com o site no ar e **não** chegam ao build.
