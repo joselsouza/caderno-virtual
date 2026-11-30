@@ -1,14 +1,15 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
+import { applyUpdate } from '../lib/applyUpdate'
 
 const HOUR = 60 * 60 * 1000
 
 /** Registra o service worker e avisa quando há versão nova ou quando o app já funciona offline. */
 export function UpdatePrompt() {
+  const [updating, setUpdating] = useState(false)
   const {
     needRefresh: [needRefresh, setNeedRefresh],
     offlineReady: [offlineReady, setOfflineReady],
-    updateServiceWorker,
   } = useRegisterSW({
     onRegisteredSW(_url, registration) {
       // procura versão nova a cada hora (o app pode ficar aberto o dia todo no iPad)
@@ -26,8 +27,17 @@ export function UpdatePrompt() {
     return (
       <div className="toast" role="status">
         <span>Nova versão do Caderno disponível.</span>
-        <button className="btn primary" onClick={() => updateServiceWorker(true)}>Atualizar</button>
-        <button className="btn" onClick={() => setNeedRefresh(false)}>Depois</button>
+        <button
+          className="btn primary"
+          disabled={updating}
+          onClick={() => {
+            setUpdating(true)
+            applyUpdate().catch(() => window.location.reload())
+          }}
+        >
+          {updating ? 'Atualizando…' : 'Atualizar'}
+        </button>
+        {!updating && <button className="btn" onClick={() => setNeedRefresh(false)}>Depois</button>}
       </div>
     )
   }
