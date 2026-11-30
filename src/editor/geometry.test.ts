@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { PageElement, StrokeData, TextData } from '../db/types'
 import {
-  anchorFor, cornerAt, distanceToSegment, isElementInRect, rectFromPoints, hitTestStroke, resizeFactor, resizeTextWidth, scaleElement, isElementInLasso, pointInPolygon, strokeBounds, textBounds,
+  anchorFor, cornerAt, densify, distanceToSegment, eraseFromStroke, isElementInRect, rectFromPoints, hitTestStroke, resizeFactor, resizeTextWidth, scaleElement, isElementInLasso, pointInPolygon, strokeBounds, textBounds,
   topElementAt, translateElement, unionRects, withFontSize, type Vec,
 } from './geometry'
 
@@ -134,5 +134,41 @@ describe('redimensionar seleção', () => {
   it('alça da esquerda estreita a caixa mantendo a borda direita', () => {
     const t = resizeTextWidth(el(text({ x: 100, width: 200 })), box, 'nw', 200)
     expect(t.data).toMatchObject({ x: 200, width: 100 })
+  })
+})
+
+describe('borracha parcial', () => {
+  const line = stroke([[0, 0], [100, 0]], 2)
+
+  it('densifica trechos longos sem perder as pontas', () => {
+    const pts = densify(line.points, 10)
+    expect(pts.length).toBe(11)
+    expect(pts[0]).toEqual([0, 0, 0.5])
+    expect(pts[10]).toEqual([100, 0, 0.5])
+  })
+
+  it('apagar o meio divide o traço em dois pedaços', () => {
+    const pieces = eraseFromStroke(line, 50, 0, 5)!
+    expect(pieces).toHaveLength(2)
+    const [left, right] = pieces.map((p) => p.points)
+    expect(left[0][0]).toBe(0)
+    expect(left[left.length - 1][0]).toBeLessThan(50 - 5)
+    expect(right[0][0]).toBeGreaterThan(50 + 5)
+    expect(right[right.length - 1][0]).toBe(100)
+    expect(pieces[0]).toMatchObject({ color: '#000', size: 2, tool: 'pen' })
+  })
+
+  it('apagar a ponta só encurta o traço', () => {
+    const pieces = eraseFromStroke(line, 100, 0, 10)!
+    expect(pieces).toHaveLength(1)
+    expect(pieces[0].points[pieces[0].points.length - 1][0]).toBeLessThan(90)
+  })
+
+  it('borracha longe não mexe no traço', () => {
+    expect(eraseFromStroke(line, 50, 40, 5)).toBeNull()
+  })
+
+  it('borracha grande sobre o traço inteiro apaga tudo', () => {
+    expect(eraseFromStroke(stroke([[0, 0], [10, 0]], 2), 5, 0, 20)).toEqual([])
   })
 })

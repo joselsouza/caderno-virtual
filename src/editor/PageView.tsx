@@ -6,7 +6,7 @@ import { renderScale, sizeCanvas } from './canvasSize'
 import { useDoc } from './docStore'
 import { DEFAULT_FONT_SIZE, useEditor } from './editorStore'
 import {
-  CORNERS, anchorFor, cornerAt, elementBounds, hitTestElement, isElementInRect, rectContains, rectFromPoints, resizeFactor,
+  CORNERS, anchorFor, cornerAt, elementBounds, eraseFromStroke, isElementInRect, rectContains, rectFromPoints, resizeFactor,
   resizeTextWidth, scaleElement, topElementAt, translateElement, unionRects, withFontSize,
   type Corner, type Rect, type Vec,
 } from './geometry'
@@ -17,7 +17,14 @@ import { useInView } from './useInView'
 
 type Gesture =
   | { kind: 'draw'; pointerId: number; data: StrokeData }
-  | { kind: 'erase'; pointerId: number; removed: Map<string, PageElement> }
+  | {
+      kind: 'erase'
+      pointerId: number
+      /** Traços tocados pela borracha (versão original) e o que sobrou de cada um. */
+      originals: Map<string, PageElement>
+      pieces: Map<string, StrokeData[]>
+      last: Vec
+    }
   | { kind: 'marquee'; pointerId: number; start: Vec; end: Vec }
   | { kind: 'move'; pointerId: number; startX: number; startY: number; result: PageElement[] | null }
   | { kind: 'resize'; pointerId: number; bounds: Rect; corner: Corner; textOnly: boolean; result: PageElement[] | null }
@@ -42,6 +49,7 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
   const tool = useEditor((s) => s.tool)
   const pen = useEditor((s) => s.pen)
   const highlighter = useEditor((s) => s.highlighter)
+  const eraserSize = useEditor((s) => s.eraserSize)
   const fingerDraws = useEditor((s) => s.fingerDraws)
   const selection = useEditor((s) => (s.selection?.pageId === page.id ? s.selection : null))
   const setSelection = useEditor((s) => s.setSelection)
@@ -56,6 +64,8 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
   const scale = renderScale(page.width, page.height, zoom, window.devicePixelRatio || 1)
 
   const gesture = useRef<Gesture | null>(null)
+  // posição da caneta pairando (Apple Pencil com hover) ou do mouse, para mostrar a borracha
+  const hover = useRef<Vec | null>(null)
   const frame = useRef(0)
   // Versão provisória dos itens selecionados enquanto são movidos ou redimensionados
   const [preview, setPreview] = useState<PageElement[] | null>(null)
@@ -133,7 +143,26 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
     ctx.clearRect(0, 0, canvas.width, canvas.height)
     ctx.setTransform(scale, 0, 0, scale, 0, 0)
     const g = gesture.current
-    if (!g) return
+    const radius = eraserSize / 2
+    const drawEraser = ([x, y]: Vec) => {
+      ctx.beginPath()
+      ctx.arc(x, y, radius, 0, Math.PI * 2)
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.45)'
+      ctx.fill()
+      ctx.setLineDash([])
+      ctx.lineWidth = 1.2 / zoom
+      ctx.strokeStyle = '#111111'
+      ctx.stroke()
+    }
+    if (!g) {
+      if (tool === 'eraser' && hover.current) drawEraser(hover.current)
+      return
+    }
+    if (g.kind === 'erase') {
+      const rest = [...g.pieces.values()].flat().map((data) => ({ data }))
+      for (const { data } of paintOrder(rest)) drawStroke(ctx, data)
+      drawEraser(g.last)
+    }
     if (g.kind === 'draw') drawStroke(ctx, g.data, false)
     if (g.kind === 'marquee') {
       const r = rectFromPoints(g.start, g.end)
@@ -149,7 +178,7 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
     if ((g.kind === 'move' || g.kind === 'resize') && g.result) {
       for (const el of paintOrder(g.result)) if (el.data.type === 'stroke') drawStroke(ctx, el.data)
     }
-  }, [scale, zoom])
+  }, [scale, zoom, eraserSize, tool])
 
   const renderLiveRef = useRef(renderLive)
   useLayoutEffect(() => {
@@ -168,16 +197,39 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
     return [Math.round(x * 100) / 100, Math.round(y * 100) / 100, Math.round(p * 1000) / 1000]
   }
 
-  function eraseAt(g: Extract<Gesture, { kind: 'erase' }>, x: number, y: number) {
-    let changed = false
-    for (const el of elementsRef.current) {
-      if (g.removed.has(el.id)) continue
-      if (hitTestElement(el, x, y, 8 / zoom)) {
-        g.removed.set(el.id, el)
-        changed = true
+  /** Passa a borracha de `g.last` até (x, y), em passos curtos para não pular trechos. */
+  function eraseTo(g: Extract<Gesture, { kind: 'erase' }>, x: number, y: number) {
+    const radius = eraserSize / 2
+    const [lx, ly] = g.last
+    const steps = Math.max(1, Math.ceil(Math.hypot(x - lx, y - ly) / (radius / 2)))
+    let touchedNew = false
+    for (let s = 1; s <= steps; s++) {
+      const cx = lx + ((x - lx) * s) / steps
+      const cy = ly + ((y - ly) * s) / steps
+      for (const el of elementsRef.current) {
+        if (el.data.type !== 'stroke') continue // texto não é apagado pela borracha
+        const current = g.pieces.get(el.id) ?? [el.data]
+        let changed = false
+        const next: StrokeData[] = []
+        for (const piece of current) {
+          const cut = eraseFromStroke(piece, cx, cy, radius)
+          if (cut) {
+            changed = true
+            next.push(...cut)
+          } else {
+            next.push(piece)
+          }
+        }
+        if (!changed) continue
+        if (!g.originals.has(el.id)) {
+          g.originals.set(el.id, el)
+          touchedNew = true
+        }
+        g.pieces.set(el.id, next)
       }
     }
-    if (changed) setHidden(new Set(g.removed.keys()))
+    g.last = [x, y]
+    if (touchedNew) setHidden(new Set(g.originals.keys()))
   }
 
   function onPointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
@@ -201,9 +253,12 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
         data: { type: 'stroke', tool, color: cfg.color, size: cfg.size, pressure: e.pointerType === 'pen', points: [[x, y, p]] },
       }
     } else if (tool === 'eraser') {
-      const g = { kind: 'erase' as const, pointerId: e.pointerId, removed: new Map<string, PageElement>() }
+      const g: Extract<Gesture, { kind: 'erase' }> = {
+        kind: 'erase', pointerId: e.pointerId, originals: new Map(), pieces: new Map(), last: [x, y],
+      }
       gesture.current = g
-      eraseAt(g, x, y)
+      hover.current = null
+      eraseTo(g, x, y)
     } else if (tool === 'select') {
       const b = selectionBounds
       const corner = b ? cornerAt(b, x, y, HANDLE_HIT_PX / zoom) : undefined
@@ -224,6 +279,12 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
 
   function onPointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
     const g = gesture.current
+    if (!g && tool === 'eraser' && (e.pointerType !== 'touch' || fingerDraws)) {
+      const [x, y] = toPoint(e.nativeEvent)
+      hover.current = [x, y]
+      schedule()
+      return
+    }
     if (!g || g.pointerId !== e.pointerId) return
     const coalesced = e.nativeEvent.getCoalescedEvents?.() ?? []
     const events = coalesced.length ? coalesced : [e.nativeEvent]
@@ -234,7 +295,7 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
         if (Math.hypot(pt[0] - last[0], pt[1] - last[1]) < 0.35 / zoom) continue
         g.data.points.push(pt)
       } else if (g.kind === 'erase') {
-        eraseAt(g, pt[0], pt[1])
+        eraseTo(g, pt[0], pt[1])
       } else if (g.kind === 'marquee') {
         g.end = [pt[0], pt[1]]
       } else if (g.kind === 'move') {
@@ -264,7 +325,12 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
       const data: StrokeData = { ...g.data, points: g.data.points.slice() }
       commit([{ before: null, after: makeElement(page, data) }])
     } else if (g.kind === 'erase') {
-      if (g.removed.size) commit([...g.removed.values()].map((el) => ({ before: el, after: null })))
+      // cada traço tocado sai inteiro e volta como os pedaços que sobraram (mesma camada/z)
+      const changes = [...g.originals.values()].flatMap((orig) => [
+        { before: orig, after: null },
+        ...(g.pieces.get(orig.id) ?? []).map((data) => ({ before: null, after: { ...makeElement(page, data), z: orig.z } })),
+      ])
+      if (changes.length) commit(changes)
       setHidden(NO_IDS)
       clearLive()
     } else if (g.kind === 'marquee') {
@@ -310,6 +376,11 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
+            onPointerLeave={() => {
+              if (!hover.current) return
+              hover.current = null
+              schedule()
+            }}
           />
           {shownBounds && tool === 'select' && (
             <div

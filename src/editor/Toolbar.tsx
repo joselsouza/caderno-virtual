@@ -2,7 +2,7 @@ import { Icon, type IconName } from '../components/Icon'
 import { SyncBadge } from '../components/SyncBadge'
 import { useDoc } from './docStore'
 import {
-  HIGHLIGHTER_COLORS, HIGHLIGHTER_SIZES, PEN_COLORS, PEN_SIZES, useEditor, type Tool,
+  ERASER_SIZES, HIGHLIGHTER_COLORS, HIGHLIGHTER_SIZES, PEN_COLORS, PEN_SIZES, useEditor, type Tool,
 } from './editorStore'
 
 const TOOLS: { id: Tool; icon: IconName; label: string }[] = [
@@ -48,7 +48,7 @@ function Sizes({ sizes, value, onChange, scale }: { sizes: number[]; value: numb
 }
 
 export function Toolbar({ title, onBack }: { title: string; onBack: () => void }) {
-  const { tool, setTool, pen, setPen, highlighter, setHighlighter, fingerDraws, setFingerDraws, zoom, setZoom } = useEditor()
+  const { tool, setTool, pen, setPen, highlighter, setHighlighter, eraserSize, setEraserSize, fingerDraws, setFingerDraws, zoom, setZoom } = useEditor()
   const undo = useDoc((s) => s.undo)
   const redo = useDoc((s) => s.redo)
   const canUndo = useDoc((s) => s.undoStack.length > 0)
@@ -100,7 +100,20 @@ export function Toolbar({ title, onBack }: { title: string; onBack: () => void }
             <Sizes sizes={HIGHLIGHTER_SIZES} value={highlighter.size} onChange={(size) => setHighlighter({ size })} scale={0.8} />
           </>
         )}
-        {tool === 'eraser' && <span className="hint">Passe a caneta sobre um traço ou texto para apagar.</span>}
+        {tool === 'eraser' && (
+          <>
+            <div className="group erasers" role="radiogroup" aria-label="Tamanho da borracha">
+              {ERASER_SIZES.map((e) => (
+                <button key={e.id} role="radio" aria-checked={eraserSize === e.size} aria-label={`Borracha ${e.label.toLowerCase()}`}
+                  className={`eraser-option${eraserSize === e.size ? ' active' : ''}`} onClick={() => setEraserSize(e.size)}>
+                  <span className="eraser-dot" style={{ width: e.size * 0.9 + 4, height: e.size * 0.9 + 4 }} />
+                  {e.label}
+                </button>
+              ))}
+            </div>
+            <span className="hint">Passe a borracha por cima do que quer apagar.</span>
+          </>
+        )}
         {tool === 'select' && <span className="hint">Arraste na diagonal para selecionar com um retângulo. Arraste a caixa para mover e as bolinhas dos cantos para redimensionar.</span>}
         <span className="toolbar-sync"><SyncBadge /></span>
       </div>

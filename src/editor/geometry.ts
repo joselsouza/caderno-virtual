@@ -1,4 +1,4 @@
-import type { PageElement, StrokeData, TextData } from '../db/types'
+import type { PageElement, Point, StrokeData, TextData } from '../db/types'
 
 export interface Rect { x: number; y: number; width: number; height: number }
 export type Vec = [number, number]
@@ -204,4 +204,47 @@ export function rectToPolygon(r: Rect): Vec[] {
 /** Seleção retangular: traço com metade ou mais dos pontos dentro; texto pelo centro. */
 export function isElementInRect(el: PageElement, r: Rect): boolean {
   return isElementInLasso(el, rectToPolygon(r))
+}
+
+/** Insere pontos intermediários para que nenhum trecho tenha mais que `maxGap` de comprimento. */
+export function densify(points: Point[], maxGap: number): Point[] {
+  if (points.length < 2) return points.slice()
+  const out: Point[] = [points[0]]
+  for (let i = 1; i < points.length; i++) {
+    const [x0, y0, p0] = points[i - 1]
+    const [x1, y1, p1] = points[i]
+    const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / maxGap)
+    for (let s = 1; s < steps; s++) {
+      const t = s / steps
+      out.push([x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, p0 + (p1 - p0) * t])
+    }
+    out.push(points[i])
+  }
+  return out
+}
+
+/**
+ * Borracha de verdade: remove do traço só o trecho dentro do círculo (cx, cy, radius)
+ * e devolve os pedaços que sobram. null = a borracha não encostou no traço.
+ */
+export function eraseFromStroke(data: StrokeData, cx: number, cy: number, radius: number): StrokeData[] | null {
+  const reach = radius + data.size / 2
+  if (!rectContains(strokeBounds(data), cx, cy, radius)) return null
+  const pts = densify(data.points, Math.max(0.5, Math.min(radius, data.size) / 2))
+  const pieces: Point[][] = []
+  let current: Point[] = []
+  let hit = false
+  for (const p of pts) {
+    if (Math.hypot(p[0] - cx, p[1] - cy) <= reach) {
+      hit = true
+      if (current.length) pieces.push(current)
+      current = []
+    } else {
+      current.push(p)
+    }
+  }
+  if (current.length) pieces.push(current)
+  if (!hit) return null
+  // sobras de um único ponto viram pontinhos soltos; descartamos
+  return pieces.filter((p) => p.length >= 2).map((points) => ({ ...data, points }))
 }
