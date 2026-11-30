@@ -73,9 +73,11 @@ interface Props {
   zoom: number
   /** Versões provisórias (mover/redimensionar) que substituem o elemento na tela. */
   overrides: Map<string, PageElement> | null
+  /** Itens escondidos enquanto a borracha passa (somem antes do commit). */
+  hidden: Set<string>
 }
 
-export function TextLayer({ page, elements, zoom, overrides }: Props) {
+export function TextLayer({ page, elements, zoom, overrides, hidden }: Props) {
   const tool = useEditor((s) => s.tool)
   const penColor = useEditor((s) => s.pen.color)
   const editingId = useEditor((s) => s.editingTextId)
@@ -85,7 +87,7 @@ export function TextLayer({ page, elements, zoom, overrides }: Props) {
   const commit = useDoc((s) => s.commit)
   const makeElement = useDoc((s) => s.makeElement)
 
-  const texts = elements.filter((e) => e.data.type === 'text')
+  const texts = elements.filter((e) => e.data.type === 'text' && !hidden.has(e.id))
 
   return (
     <div className={`text-layer${tool === 'text' ? ' interactive' : ''}`}>

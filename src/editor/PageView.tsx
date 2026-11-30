@@ -7,7 +7,7 @@ import { useDoc } from './docStore'
 import { DEFAULT_FONT_SIZE, useEditor } from './editorStore'
 import {
   CORNERS, anchorFor, cornerAt, elementBounds, eraseFromStroke, isElementInRect, rectContains, rectFromPoints, resizeFactor,
-  resizeTextWidth, scaleElement, topElementAt, translateElement, unionRects, withFontSize,
+  resizeTextWidth, scaleElement, textBounds, topElementAt, translateElement, unionRects, withFontSize,
   type Corner, type Rect, type Vec,
 } from './geometry'
 import { drawPaper } from './paper'
@@ -207,7 +207,15 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
       const cx = lx + ((x - lx) * s) / steps
       const cy = ly + ((y - ly) * s) / steps
       for (const el of elementsRef.current) {
-        if (el.data.type !== 'stroke') continue // texto não é apagado pela borracha
+        if (el.data.type === 'text') {
+          // texto não dá para cortar ao meio: encostou, a caixa inteira sai
+          if (!g.originals.has(el.id) && rectContains(textBounds(el.data), cx, cy, radius)) {
+            g.originals.set(el.id, el)
+            g.pieces.set(el.id, [])
+            touchedNew = true
+          }
+          continue
+        }
         const current = g.pieces.get(el.id) ?? [el.data]
         let changed = false
         const next: StrokeData[] = []
@@ -367,7 +375,7 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
         <>
           <canvas ref={bgRef} className="layer" style={{ width, height }} />
           <canvas ref={inkRef} className="layer ink" style={{ width, height }} />
-          <TextLayer page={page} elements={elements} zoom={zoom} overrides={previewMap} />
+          <TextLayer page={page} elements={elements} zoom={zoom} overrides={previewMap} hidden={hidden} />
           <canvas
             ref={liveRef}
             className={`layer live tool-${tool}`}

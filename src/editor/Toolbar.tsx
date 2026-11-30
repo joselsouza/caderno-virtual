@@ -111,7 +111,7 @@ export function Toolbar({ title, onBack }: { title: string; onBack: () => void }
                 </button>
               ))}
             </div>
-            <span className="hint">Passe a borracha por cima do que quer apagar.</span>
+            <span className="hint">Passe a borracha por cima do que quer apagar. Encostar num texto apaga a caixa inteira.</span>
           </>
         )}
         {tool === 'select' && <span className="hint">Arraste na diagonal para selecionar com um retângulo. Arraste a caixa para mover e as bolinhas dos cantos para redimensionar.</span>}
