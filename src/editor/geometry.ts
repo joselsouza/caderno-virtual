@@ -1,0 +1,125 @@
+import type { PageElement, StrokeData, TextData } from '../db/types'
+
+export interface Rect { x: number; y: number; width: number; height: number }
+export type Vec = [number, number]
+
+export const TEXT_LINE_HEIGHT = 1.35
+export const TEXT_PADDING = 4
+
+export function strokeBounds(data: StrokeData): Rect {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
+  for (const [x, y] of data.points) {
+    if (x < minX) minX = x
+    if (y < minY) minY = y
+    if (x > maxX) maxX = x
+    if (y > maxY) maxY = y
+  }
+  const r = data.size / 2
+  return { x: minX - r, y: minY - r, width: maxX - minX + data.size, height: maxY - minY + data.size }
+}
+
+/** Estimativa do tamanho do texto (sem DOM), suficiente para laço e toque. */
+export function textBounds(data: TextData): Rect {
+  const charsPerLine = Math.max(1, Math.floor((data.width - TEXT_PADDING * 2) / (data.fontSize * 0.52)))
+  const lines = data.text.split('\n').reduce((n, line) => n + Math.max(1, Math.ceil(line.length / charsPerLine)), 0)
+  return {
+    x: data.x,
+    y: data.y,
+    width: data.width,
+    height: lines * data.fontSize * TEXT_LINE_HEIGHT + TEXT_PADDING * 2,
+  }
+}
+
+export function elementBounds(el: PageElement): Rect {
+  return el.data.type === 'stroke' ? strokeBounds(el.data) : textBounds(el.data)
+}
+
+export function unionRects(rects: Rect[]): Rect | null {
+  if (rects.length === 0) return null
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
+  for (const r of rects) {
+    minX = Math.min(minX, r.x)
+    minY = Math.min(minY, r.y)
+    maxX = Math.max(maxX, r.x + r.width)
+    maxY = Math.max(maxY, r.y + r.height)
+  }
+  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY }
+}
+
+export function rectContains(r: Rect, x: number, y: number, pad = 0): boolean {
+  return x >= r.x - pad && x <= r.x + r.width + pad && y >= r.y - pad && y <= r.y + r.height + pad
+}
+
+/** Ray casting. */
+export function pointInPolygon([x, y]: Vec, poly: Vec[]): boolean {
+  let inside = false
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i]
+    const [xj, yj] = poly[j]
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
+  }
+  return inside
+}
+
+/** Traço entra no laço com metade ou mais dos pontos dentro; texto, pelo centro. */
+export function isElementInLasso(el: PageElement, poly: Vec[]): boolean {
+  if (poly.length < 3) return false
+  if (el.data.type === 'text') {
+    const b = textBounds(el.data)
+    return pointInPolygon([b.x + b.width / 2, b.y + b.height / 2], poly)
+  }
+  const pts = el.data.points
+  const step = Math.max(1, Math.floor(pts.length / 40))
+  let inside = 0, total = 0
+  for (let i = 0; i < pts.length; i += step) {
+    total++
+    if (pointInPolygon([pts[i][0], pts[i][1]], poly)) inside++
+  }
+  return inside / total >= 0.5
+}
+
+export function distanceToSegment([px, py]: Vec, [ax, ay]: Vec, [bx, by]: Vec): number {
+  const dx = bx - ax, dy = by - ay
+  const len2 = dx * dx + dy * dy
+  const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2))
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+}
+
+export function hitTestStroke(data: StrokeData, x: number, y: number, tolerance: number): boolean {
+  const reach = data.size / 2 + tolerance
+  const pts = data.points
+  if (!rectContains(strokeBounds(data), x, y, tolerance)) return false
+  if (pts.length === 1) return Math.hypot(x - pts[0][0], y - pts[0][1]) <= reach
+  for (let i = 1; i < pts.length; i++) {
+    if (distanceToSegment([x, y], [pts[i - 1][0], pts[i - 1][1]], [pts[i][0], pts[i][1]]) <= reach) return true
+  }
+  return false
+}
+
+export function hitTestElement(el: PageElement, x: number, y: number, tolerance: number): boolean {
+  return el.data.type === 'text'
+    ? rectContains(textBounds(el.data), x, y, tolerance)
+    : hitTestStroke(el.data, x, y, tolerance)
+}
+
+/** Elemento mais acima no ponto, ou undefined. */
+export function topElementAt(elements: PageElement[], x: number, y: number, tolerance: number) {
+  for (let i = elements.length - 1; i >= 0; i--) {
+    if (hitTestElement(elements[i], x, y, tolerance)) return elements[i]
+  }
+  return undefined
+}
+
+export function translateElement(el: PageElement, dx: number, dy: number): PageElement {
+  if (el.data.type === 'text') return { ...el, data: { ...el.data, x: el.data.x + dx, y: el.data.y + dy } }
+  return { ...el, data: { ...el.data, points: el.data.points.map(([x, y, p]) => [x + dx, y + dy, p]) } }
+}
+
+export const MIN_FONT = 8
+export const MAX_FONT = 96
+
+export function withFontSize(el: PageElement, delta: number): PageElement {
+  if (el.data.type !== 'text') return el
+  const fontSize = Math.min(MAX_FONT, Math.max(MIN_FONT, el.data.fontSize + delta))
+  return { ...el, data: { ...el.data, fontSize } }
+}

@@ -1,32 +1,131 @@
-# React + TypeScript + Vite
+# Caderno
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Caderno virtual para anotações no iPad com Apple Pencil: cadernos com folha lisa ou quadriculada,
+caneta e marca-texto, caixas de texto, seleção por laço e PDFs anotáveis. Os dados ficam primeiro
+no aparelho (offline) e são sincronizados com o Supabase quando você entra com a conta Google.
 
-Currently, two official plugins are available:
+## Stack
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+| Camada | Tecnologia | Licença |
+|---|---|---|
+| Interface | React 19 + TypeScript + Vite | MIT |
+| Rotas | React Router | MIT |
+| Estado | Zustand | MIT |
+| Traço com pressão | perfect-freehand + Canvas 2D | MIT |
+| PDF | pdf.js (`pdfjs-dist`, build *legacy*) | Apache-2.0 |
+| Banco local | IndexedDB via Dexie | Apache-2.0 |
+| Login e nuvem | Supabase (Auth Google, Postgres, Storage) | MIT |
+| Testes | Vitest + Testing Library | MIT |
 
-## React Compiler
+Só bibliotecas com licença permissiva (MIT, Apache, BSD), nada GPL ou AGPL, para que o app possa ser publicado no futuro.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Rodar localmente
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+cp .env.example .env.local   # depois preencha as chaves (veja abaixo)
+npm run dev                  # http://localhost:5180
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Sem o `.env.local` preenchido, a tela de login mostra o aviso "Supabase não configurado". Em
+desenvolvimento aparece também **"Continuar sem conta (modo local)"**, que serve para testar o editor
+sem login. Os dados desse modo ficam só no navegador e nunca são sincronizados.
+
+| Comando | O que faz |
+|---|---|
+| `npm run dev` | servidor de desenvolvimento (também acessível na rede, para testar no iPad) |
+| `npm test` | testes automatizados |
+| `npm run build` | checagem de tipos + build de produção em `dist/` |
+| `npm run lint` | oxlint |
+
+## Configurar o login com Google
+
+São três etapas: criar o projeto no Supabase, criar a credencial OAuth no Google Cloud e ligar uma à outra.
+
+### 1. Supabase: projeto, tabelas e chaves
+
+1. Em <https://supabase.com/dashboard>, crie um projeto.
+2. **SQL Editor** → cole o conteúdo de [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql) → **Run**.
+   O script cria as tabelas `notebooks`, `pages` e `elements` com RLS (cada usuário só vê os próprios dados)
+   e o bucket privado `pdfs`.
+3. **Project Settings → API** (ou **API Keys**): copie a **Project URL** e a chave **anon / publishable**
+   para o `.env.local`:
+   ```
+   VITE_SUPABASE_URL=https://xxxxxxxx.supabase.co
+   VITE_SUPABASE_ANON_KEY=eyJ... (ou sb_publishable_...)
+   ```
+   Essa chave é pública por definição: quem protege os dados é a RLS. **Nunca** coloque a `service_role`
+   ou a `secret` no app.
+4. **Authentication → URL Configuration**:
+   - **Site URL**: `http://localhost:5180`
+   - **Redirect URLs**: adicione `http://localhost:5180/**`. Para testar no iPad, adicione também
+     `http://SEU-IP-NA-REDE:5180/**` (o IP aparece no terminal quando você roda `npm run dev`).
+
+### 2. Google Cloud: credencial OAuth
+
+1. Em <https://console.cloud.google.com>, crie (ou escolha) um projeto.
+2. **APIs e serviços → Tela de consentimento OAuth** (ou **Google Auth Platform**):
+   - tipo **Externo**, nome do app e e-mail de suporte;
+   - escopos: `openid`, `email` e `profile`;
+   - enquanto o app estiver em **Teste**, adicione seu e-mail em **Usuários de teste**.
+3. **Credenciais → Criar credenciais → ID do cliente OAuth → Aplicativo da Web**:
+   - **Origens JavaScript autorizadas**: `http://localhost:5180`
+   - **URIs de redirecionamento autorizados**: `https://SEU-PROJETO.supabase.co/auth/v1/callback`
+     (o endereço exato aparece no Supabase, na página do provedor Google).
+4. Copie o **Client ID** e o **Client Secret**.
+
+### 3. Ligar o Google ao Supabase
+
+**Supabase → Authentication → Sign In / Providers → Google** → ative, cole o Client ID e o Client Secret → **Save**.
+
+O secret do Google fica **só no painel do Supabase**: o app nunca o lê. O `.env.example` tem um espaço
+comentado para você guardar esses valores localmente, sem o prefixo `VITE_` (tudo que tem `VITE_` vai
+para o JavaScript público).
+
+Reinicie o `npm run dev`, abra `http://localhost:5180` e clique em **Entrar com Google**.
+
+### Problemas comuns
+
+| Mensagem | Causa provável |
+|---|---|
+| `Unsupported provider: provider is not enabled` | provedor Google desligado no Supabase |
+| `redirect_uri_mismatch` (tela do Google) | o URI de callback do Supabase não está no cliente OAuth do Google |
+| Volta para `localhost:3000` ou para a URL errada | Site URL ou Redirect URLs do Supabase não incluem `http://localhost:5180/**` |
+| `Access blocked: app not verified` | seu e-mail não está em "Usuários de teste" |
+
+## Testar no iPad
+
+1. Mac e iPad na mesma rede Wi-Fi.
+2. `npm run dev` e abra, no Safari do iPad, o endereço **Network** que aparece no terminal (`http://192.168.x.x:5180`).
+3. Para o login funcionar por esse endereço, ele precisa estar nas Redirect URLs do Supabase (passo 1.4).
+
+A caneta desenha, um dedo rola e dois dedos dão zoom. O botão de mão na barra liga o modo
+"desenhar com o dedo".
+
+## Como funciona
+
+```
+src/
+  auth/      AuthProvider (sessão Supabase), rota protegida, modo local de dev
+  db/        Dexie (IndexedDB): cadernos, páginas, elementos, PDFs; repo.ts = operações
+  editor/    PageView (3 canvases: fundo, tinta, traço ao vivo), ferramentas, laço, texto, desfazer
+  pdf/       pdf.js carregado sob demanda
+  sync/      envio e recebimento com o Supabase (offline-first, last-write-wins por elemento)
+  pages/     Login, Biblioteca (+ Novo), Caderno
+supabase/migrations/   SQL das tabelas, RLS e bucket
+```
+
+- **Coordenadas em pontos tipográficos** (A4 = 595 × 842). O traço não depende do zoom nem da tela.
+- **Cada traço é um registro** com id próprio. Duas edições em aparelhos diferentes se somam, em vez de
+  uma sobrescrever a página inteira.
+- **Exclusões são lógicas** (`deleted = true`), para que a exclusão também chegue aos outros aparelhos.
+- **PDF original** fica no IndexedDB (como bytes) e no bucket `pdfs`. As anotações ficam numa camada
+  separada e o arquivo nunca é alterado.
+
+## Próximos passos
+
+- Exportar o PDF com as anotações gravadas (`pdf-lib`, MIT)
+- Marcar texto do PDF selecionando-o (camada de texto do pdf.js)
+- Painel de miniaturas: reordenar, duplicar e excluir páginas
+- PWA (manifest + service worker) e, depois, Capacitor para a App Store
+- Antes de publicar na App Store: adicionar "Entrar com Apple" (exigência da Apple quando há login com Google)
