@@ -48,7 +48,7 @@ export function SyncBadge() {
             </>
           )}
           <button className="btn" onClick={() => retry()} disabled={status === 'syncing'}>
-            {status === 'syncing' ? 'Sincronizando…' : 'Sincronizar agora'}
+            {status === 'syncing' ? 'Sincronizando…' : problem || status === 'offline' ? 'Tentar de novo' : 'Sincronizar agora'}
           </button>
         </div>
       )}
