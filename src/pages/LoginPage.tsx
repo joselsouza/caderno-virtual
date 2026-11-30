@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/context'
-import { Icon } from '../components/Icon'
+import { Logo } from '../components/Logo'
 
 function GoogleLogo() {
   return (
@@ -37,7 +37,7 @@ export function LoginPage() {
   return (
     <main className="login">
       <div className="login-card">
-        <div className="login-logo"><Icon name="book" size={34} /></div>
+        <div className="login-logo"><Logo size={72} title="Caderno" /></div>
         <h1>Caderno</h1>
         <p className="muted">Seus cadernos e PDFs anotados, no iPad e no navegador.</p>
 

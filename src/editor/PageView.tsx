@@ -139,11 +139,11 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
       ctx.beginPath()
       g.points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
       ctx.closePath()
-      ctx.fillStyle = 'rgba(37, 99, 235, 0.06)'
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.04)'
       ctx.fill()
       ctx.setLineDash([5 / zoom, 4 / zoom])
       ctx.lineWidth = 1.2 / zoom
-      ctx.strokeStyle = '#2563eb'
+      ctx.strokeStyle = '#111111'
       ctx.stroke()
     }
     if ((g.kind === 'move' || g.kind === 'resize') && g.result) {

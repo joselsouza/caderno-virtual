@@ -5,6 +5,7 @@ import { useAuth } from '../auth/context'
 import { createNotebook, createPdfNotebook, deleteNotebook, listNotebooks, updateNotebook } from '../db/repo'
 import type { Notebook, PaperType } from '../db/types'
 import { Icon } from '../components/Icon'
+import { Logo } from '../components/Logo'
 import { Modal } from '../components/Modal'
 import { SyncBadge } from '../components/SyncBadge'
 
@@ -146,7 +147,10 @@ export function LibraryPage() {
   return (
     <div className="library">
       <header className="library-header">
-        <h1>Meus cadernos</h1>
+        <div className="library-title">
+          <Logo size={36} />
+          <h1>Meus cadernos</h1>
+        </div>
         <div className="library-actions">
           <SyncBadge />
           <div className="new-menu" ref={newRef}>
