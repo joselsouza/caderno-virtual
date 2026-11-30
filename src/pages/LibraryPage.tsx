@@ -8,6 +8,7 @@ import {
 } from '../db/repo'
 import type { Folder, Notebook, PaperType } from '../db/types'
 import { Icon } from '../components/Icon'
+import { InstallHint } from '../components/InstallHint'
 import { Logo } from '../components/Logo'
 import { COVER_COLORS, coverName, isLightColor, normalizeCover } from '../lib/covers'
 import { Modal } from '../components/Modal'
@@ -384,6 +385,7 @@ export function LibraryPage() {
       />
 
       {error && <div className="banner error" role="alert">{error}</div>}
+      <InstallHint />
 
       {loading ? (
         <p className="muted pad">Carregando…</p>
