@@ -25,6 +25,23 @@ describe('repositório local', () => {
     expect(pages[0]).toMatchObject({ width: A4.width, height: A4.height, paper: 'grid', pdfPageIndex: null })
   })
 
+  it('guarda a cor da capa; sem cor válida usa a padrão; PDF não tem capa', async () => {
+    expect((await createNotebook('u1', { title: 'A', paper: 'plain', cover: '#7A1F2B' })).cover).toBe('#7a1f2b')
+    expect((await createNotebook('u1', { title: 'B', paper: 'plain', cover: 'azul' })).cover).toBe('#1c1c1c')
+    const pdf = await createPdfNotebook('u1', {
+      title: 'P', fileName: 'p.pdf', data: new ArrayBuffer(4), pageSizes: [{ width: 1, height: 1 }],
+    })
+    expect(pdf.cover).toBeNull()
+  })
+
+  it('troca a cor da capa ao editar', async () => {
+    const nb = await createNotebook('u1', { title: 'A', paper: 'plain', cover: '#1f3a5f' })
+    await updateNotebook(nb.id, { cover: '#d9a42b' })
+    expect((await getNotebook(nb.id))?.cover).toBe('#d9a42b')
+    await updateNotebook(nb.id, { title: 'Só o nome' })
+    expect((await getNotebook(nb.id))?.cover).toBe('#d9a42b')
+  })
+
   it('usa "Sem título" quando o nome fica vazio', async () => {
     expect((await createNotebook('u1', { title: '   ', paper: 'plain' })).title).toBe('Sem título')
   })

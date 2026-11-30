@@ -17,6 +17,8 @@ export interface Notebook extends SyncFields {
   title: string
   kind: NotebookKind
   paper: PaperType
+  /** Cor da capa (#rrggbb); null em PDFs. Cadernos antigos podem não ter o campo. */
+  cover?: string | null
   pdfId: string | null
 }
 

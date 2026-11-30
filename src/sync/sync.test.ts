@@ -60,8 +60,9 @@ beforeEach(async () => {
 })
 
 describe('mapeamento', () => {
-  it('ida e volta preserva o caderno e zera o dirty', async () => {
-    const nb = await createNotebook('u1', { title: 'A', paper: 'grid' })
+  it('ida e volta preserva o caderno (com a capa) e zera o dirty', async () => {
+    const nb = await createNotebook('u1', { title: 'A', paper: 'grid', cover: '#2f5d50' })
+    expect(notebookToRow(nb).cover_color).toBe('#2f5d50')
     expect(rowToNotebook(notebookToRow(nb))).toEqual({ ...nb, dirty: 0 })
   })
   it('alteração local pendente só perde para versão remota mais nova', () => {

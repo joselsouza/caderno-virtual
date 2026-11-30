@@ -104,6 +104,8 @@ describe('cadernos (modo local de desenvolvimento)', () => {
     await userEvent.click(screen.getByRole('menuitem', { name: /novo caderno/i }))
     await userEvent.type(screen.getByLabelText('Nome'), 'Anotações de Física')
     await userEvent.click(screen.getByLabelText('Quadriculada'))
+    await userEvent.click(screen.getByRole('radio', { name: 'Vinho' }))
+    expect(screen.getByText('Vinho', { selector: '.muted' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Criar' }))
 
     expect(await screen.findByRole('button', { name: 'Caneta' })).toHaveAttribute('aria-pressed', 'true')
@@ -111,6 +113,6 @@ describe('cadernos (modo local de desenvolvimento)', () => {
     expect(screen.getByRole('button', { name: 'Marca-texto' })).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: '+ Nova página' })).toBeInTheDocument()
     const [nb] = await db.notebooks.toArray()
-    expect(nb).toMatchObject({ title: 'Anotações de Física', paper: 'grid', userId: 'local' })
+    expect(nb).toMatchObject({ title: 'Anotações de Física', paper: 'grid', cover: '#7a1f2b', userId: 'local' })
   })
 })

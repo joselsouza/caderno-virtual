@@ -6,6 +6,7 @@ import { createNotebook, createPdfNotebook, deleteNotebook, listNotebooks, updat
 import type { Notebook, PaperType } from '../db/types'
 import { Icon } from '../components/Icon'
 import { Logo } from '../components/Logo'
+import { COVER_COLORS, coverName, isLightColor, normalizeCover } from '../lib/covers'
 import { Modal } from '../components/Modal'
 import { SyncBadge } from '../components/SyncBadge'
 
@@ -28,15 +29,47 @@ function PaperPicker({ value, onChange }: { value: PaperType; onChange: (p: Pape
   )
 }
 
+function CoverArt({ color, size = 'full' }: { color: string; size?: 'full' | 'mini' }) {
+  const c = normalizeCover(color)
+  return (
+    <span className={`cover-art ${size}${isLightColor(c) ? ' light' : ''}`} style={{ background: c }}>
+      <span className="cover-spine" />
+      <span className="cover-band" />
+    </span>
+  )
+}
+
+function CoverPicker({ value, onChange }: { value: string; onChange: (c: string) => void }) {
+  const custom = !COVER_COLORS.some((c) => c.color === value)
+  return (
+    <fieldset className="cover-picker">
+      <legend>Capa</legend>
+      <div className="cover-swatches" role="radiogroup" aria-label="Cor da capa">
+        {COVER_COLORS.map(({ color, name }) => (
+          <button key={color} type="button" role="radio" aria-checked={value === color} aria-label={name} title={name}
+            className={`cover-swatch${value === color ? ' active' : ''}`} style={{ background: color }}
+            onClick={() => onChange(color)} />
+        ))}
+        <label className={`cover-swatch custom${custom ? ' active' : ''}`} title="Outra cor"
+          style={custom ? { background: value } : undefined}>
+          <input type="color" value={value} onChange={(e) => onChange(e.target.value)} aria-label="Outra cor de capa" />
+        </label>
+      </div>
+      <span className="muted small">{coverName(value)}</span>
+    </fieldset>
+  )
+}
+
 function NotebookForm({ initial, showPaper, submitLabel, onSubmit, onCancel }: {
-  initial: { title: string; paper: PaperType }
+  initial: { title: string; paper: PaperType; cover: string }
   showPaper: boolean
   submitLabel: string
-  onSubmit: (v: { title: string; paper: PaperType }) => Promise<void>
+  onSubmit: (v: { title: string; paper: PaperType; cover: string }) => Promise<void>
   onCancel: () => void
 }) {
   const [title, setTitle] = useState(initial.title)
   const [paper, setPaper] = useState<PaperType>(initial.paper)
+  const [cover, setCover] = useState(normalizeCover(initial.cover))
   const [busy, setBusy] = useState(false)
   return (
     <form
@@ -44,7 +77,7 @@ function NotebookForm({ initial, showPaper, submitLabel, onSubmit, onCancel }: {
         e.preventDefault()
         setBusy(true)
         try {
-          await onSubmit({ title, paper })
+          await onSubmit({ title, paper, cover })
         } finally {
           setBusy(false)
         }
@@ -54,6 +87,12 @@ function NotebookForm({ initial, showPaper, submitLabel, onSubmit, onCancel }: {
         Nome
         <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Sem título" maxLength={120} />
       </label>
+      {showPaper && (
+        <div className="cover-row">
+          <CoverArt color={cover} size="mini" />
+          <CoverPicker value={cover} onChange={setCover} />
+        </div>
+      )}
       {showPaper && <PaperPicker value={paper} onChange={setPaper} />}
       <div className="modal-actions">
         <button type="button" className="btn" onClick={onCancel}>Cancelar</button>
@@ -75,11 +114,12 @@ function NotebookCard({ notebook, onOpen, onEdit, onDelete }: {
     return () => document.removeEventListener('pointerdown', close)
   }, [menu])
 
-  const cover = notebook.kind === 'pdf' ? 'pdf' : notebook.paper
   return (
     <div className="card" ref={ref}>
-      <button className={`cover ${cover}`} onClick={onOpen} aria-label={`Abrir ${notebook.title}`}>
-        {notebook.kind === 'pdf' && <span className="cover-badge"><Icon name="file" size={16} /> PDF</span>}
+      <button className={`cover ${notebook.kind === 'pdf' ? 'pdf' : 'notebook'}`} onClick={onOpen} aria-label={`Abrir ${notebook.title}`}>
+        {notebook.kind === 'pdf'
+          ? <span className="cover-badge"><Icon name="file" size={16} /> PDF</span>
+          : <CoverArt color={notebook.cover ?? ''} />}
       </button>
       <div className="card-info">
         <div>
@@ -93,7 +133,7 @@ function NotebookCard({ notebook, onOpen, onEdit, onDelete }: {
       {menu && (
         <div className="menu card-menu" role="menu">
           <button role="menuitem" onClick={() => { setMenu(false); onEdit() }}>
-            {notebook.kind === 'pdf' ? 'Renomear' : 'Editar nome e folha'}
+            {notebook.kind === 'pdf' ? 'Renomear' : 'Editar nome, capa e folha'}
           </button>
           <button role="menuitem" className="danger" onClick={() => { setMenu(false); onDelete() }}>Excluir</button>
         </div>
@@ -215,7 +255,7 @@ export function LibraryPage() {
       {dialog?.kind === 'new' && (
         <Modal title="Novo caderno" onClose={() => setDialog(null)}>
           <NotebookForm
-            initial={{ title: '', paper: 'grid' }}
+            initial={{ title: '', paper: 'grid', cover: COVER_COLORS[0].color }}
             showPaper
             submitLabel="Criar"
             onCancel={() => setDialog(null)}
@@ -230,7 +270,7 @@ export function LibraryPage() {
       {dialog?.kind === 'edit' && (
         <Modal title={dialog.notebook.kind === 'pdf' ? 'Renomear PDF' : 'Editar caderno'} onClose={() => setDialog(null)}>
           <NotebookForm
-            initial={{ title: dialog.notebook.title, paper: dialog.notebook.paper }}
+            initial={{ title: dialog.notebook.title, paper: dialog.notebook.paper, cover: dialog.notebook.cover ?? '' }}
             showPaper={dialog.notebook.kind === 'notebook'}
             submitLabel="Salvar"
             onCancel={() => setDialog(null)}

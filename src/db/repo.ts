@@ -1,3 +1,4 @@
+import { normalizeCover } from '../lib/covers'
 import { newId } from '../lib/id'
 import { db } from './db'
 import type { Notebook, Page, PageElement, PaperType } from './types'
@@ -43,7 +44,7 @@ export async function getNotebook(id: string): Promise<Notebook | undefined> {
 
 export async function createNotebook(
   userId: string,
-  input: { title: string; paper: PaperType },
+  input: { title: string; paper: PaperType; cover?: string },
 ): Promise<Notebook> {
   const notebook: Notebook = {
     ...syncBase(userId),
@@ -51,6 +52,7 @@ export async function createNotebook(
     title: input.title.trim() || 'Sem título',
     kind: 'notebook',
     paper: input.paper,
+    cover: normalizeCover(input.cover),
     pdfId: null,
   }
   const page = makePage(userId, notebook.id, 0, A4, input.paper, null)
@@ -73,6 +75,7 @@ export async function createPdfNotebook(
     title: input.title.trim() || input.fileName.replace(/\.pdf$/i, '') || 'PDF',
     kind: 'pdf',
     paper: 'plain',
+    cover: null,
     pdfId,
   }
   const pages = input.pageSizes.map((size, i) => makePage(userId, notebook.id, i, size, 'plain', i))
@@ -94,7 +97,7 @@ export async function createPdfNotebook(
 
 export async function updateNotebook(
   id: string,
-  patch: { title?: string; paper?: PaperType },
+  patch: { title?: string; paper?: PaperType; cover?: string },
 ): Promise<void> {
   await db.transaction('rw', db.notebooks, db.pages, async () => {
     const nb = await db.notebooks.get(id)
@@ -102,7 +105,8 @@ export async function updateNotebook(
     const t = now()
     const title = patch.title !== undefined ? patch.title.trim() || nb.title : nb.title
     const paper = nb.kind === 'notebook' && patch.paper ? patch.paper : nb.paper
-    await db.notebooks.put({ ...nb, title, paper, updatedAt: t, dirty: 1 })
+    const cover = nb.kind === 'notebook' && patch.cover !== undefined ? normalizeCover(patch.cover) : nb.cover
+    await db.notebooks.put({ ...nb, title, paper, cover, updatedAt: t, dirty: 1 })
     if (paper !== nb.paper) {
       await db.pages
         .where('notebookId')

@@ -49,7 +49,8 @@ São três etapas: criar o projeto no Supabase, criar a credencial OAuth no Goog
    - [`0001_init.sql`](supabase/migrations/0001_init.sql): tabelas `notebooks`, `pages` e `elements` com RLS
      (cada usuário só vê os próprios dados) e o bucket privado `pdfs`;
    - [`0002_grants.sql`](supabase/migrations/0002_grants.sql): libera essas tabelas para usuários logados.
-     Projetos novos do Supabase não fazem isso sozinhos; sem esse passo, a sincronização dá `permission denied`.
+     Projetos novos do Supabase não fazem isso sozinhos; sem esse passo, a sincronização dá `permission denied`;
+   - [`0003_cover.sql`](supabase/migrations/0003_cover.sql): coluna `cover_color` (cor da capa dos cadernos).
 3. **Project Settings → API** (ou **API Keys**): copie a **Project URL** e a chave **anon / publishable**
    para o `.env.local`:
    ```
@@ -95,6 +96,7 @@ Reinicie o `npm run dev`, abra `http://localhost:5180` e clique em **Entrar com 
 | Volta para `localhost:3000` ou para a URL errada | Site URL ou Redirect URLs do Supabase não incluem `http://localhost:5180/**` |
 | `Access blocked: app not verified` | seu e-mail não está em "Usuários de teste" |
 | "Erro ao sincronizar" com `permission denied` / `42501` | falta rodar `0002_grants.sql` |
+| "Erro ao sincronizar" com `cover_color` | falta rodar `0003_cover.sql` |
 | A URL termina em `/rest/v1/` | use só `https://SEU-PROJETO.supabase.co` no `.env.local` |
 
 ## Testar no iPad
