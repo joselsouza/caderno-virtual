@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { PDFDict, PDFDocument, PDFName, PDFRawStream, StandardFonts, decodePDFRawStream, degrees } from 'pdf-lib'
 import type { Notebook, Page, PageElement, StrokeData, TextData } from '../db/types'
-import { exportFileName, exportNotebookPdf, viewportToPdfMatrix, wrapText } from './exportPdf'
+import { exportFileName, exportNotebookPdf, splitRuns, viewportToPdfMatrix, wrapText, type GlyphRenderer } from './exportPdf'
 
 const base = { userId: 'u', createdAt: 0, updatedAt: 0, deleted: 0 as const, dirty: 0 as const }
 const notebook = (patch: Partial<Notebook> = {}): Notebook => ({
@@ -50,6 +50,11 @@ function resourceCheck(doc: PDFDocument, index: number) {
     fontsDeclared: fonts ? fonts.keys().map((k) => k.decodeText()) : [],
     statesUsed: used(/\/(\S+) gs/g),
     statesDeclared: states ? states.keys().map((k) => k.decodeText()) : [],
+    imagesUsed: used(/\/(\S+) Do/g),
+    imagesDeclared: (() => {
+      const x = res.lookupMaybe(PDFName.of('XObject'), PDFDict)
+      return x ? x.keys().map((k) => k.decodeText()) : []
+    })(),
   }
 }
 
@@ -70,6 +75,15 @@ describe('coordenadas do app → PDF', () => {
     expect(apply(viewportToPdfMatrix(box, 90), 800, 600)).toEqual([600, 800])
     expect(apply(viewportToPdfMatrix(box, 180), 0, 0)).toEqual([600, 0])
     expect(apply(viewportToPdfMatrix(box, 270), 0, 0)).toEqual([600, 800])
+  })
+})
+
+describe('trechos de texto x caracteres-imagem', () => {
+  const ascii = (g: string) => /^[\x20-\x7e]$/.test(g)
+  it('junta texto comum e separa cada emoji (inclusive com tom de pele)', () => {
+    expect(splitRuns('ok 👍🏽!', ascii)).toEqual([
+      { text: 'ok ', glyph: false }, { text: '👍🏽', glyph: true }, { text: '!', glyph: false },
+    ])
   })
 })
 
@@ -139,7 +153,30 @@ describe('exportar PDF', () => {
     expect(texts[1]).toContain('Na girada')
   })
 
-  it('caracteres fora da fonte (emoji) não quebram a exportação', async () => {
+  it('emoji e símbolos (π, √) viram imagem; o resto continua texto selecionável', async () => {
+    // PNG 1×1 válido; o desenho real vem do canvas do navegador
+    const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0))
+    const pedidos: string[] = []
+    const renderGlyph: GlyphRenderer = async (glyph) => {
+      pedidos.push(glyph)
+      return { png, advance: 1, width: 1.1, height: 1.2, baseline: 0.95, left: 0.05 }
+    }
+    const bytes = await exportNotebookPdf({
+      notebook: notebook(), pages: [page()], renderGlyph,
+      elements: { p1: [el('p1', text('Prova 📚 amanhã, π ≈ 3,14 📚 👍🏽'), 't')] },
+    })
+    // cada caractere é desenhado uma vez só, mesmo repetido; 👍🏽 é um caractere só
+    expect(pedidos.sort()).toEqual(['≈', 'π', '👍🏽', '📚'].sort())
+    const texto = (await extractText(bytes))[0]
+    expect(texto).toContain('Prova')
+    expect(texto).toContain('amanhã,')
+    expect(texto).not.toContain('?')
+    const r = resourceCheck(await PDFDocument.load(bytes), 0)
+    expect(r.imagesUsed.length).toBe(5)
+    for (const i of r.imagesUsed) expect(r.imagesDeclared).toContain(i)
+  })
+
+  it('sem desenhador (fora do navegador), caracteres fora da fonte viram "?"', async () => {
     const bytes = await exportNotebookPdf({
       notebook: notebook(), pages: [page()], elements: { p1: [el('p1', text('Prova 📚 amanhã ✅'), 't')] },
     })

@@ -89,8 +89,11 @@ export function NotebookPage() {
         if (!pdfBytes && supabase && mode === 'supabase' && user) pdfBytes = await downloadPdf(supabase, user.id, nb.pdfId)
       }
       // pdf-lib só é carregado quando alguém exporta
-      const { exportNotebookPdf, exportFileName, downloadPdf: save } = await import('../pdf/exportPdf')
-      const bytes = await exportNotebookPdf({ notebook: nb, pages: pgs, elements, pdfBytes })
+      const [{ exportNotebookPdf, exportFileName, downloadPdf: save }, { canvasGlyphRenderer }] = await Promise.all([
+        import('../pdf/exportPdf'),
+        import('../pdf/glyphCanvas'),
+      ])
+      const bytes = await exportNotebookPdf({ notebook: nb, pages: pgs, elements, pdfBytes, renderGlyph: canvasGlyphRenderer })
       save(bytes, exportFileName(nb))
     } catch (e) {
       setExportError(`Não foi possível exportar: ${e instanceof Error ? e.message : e}`)

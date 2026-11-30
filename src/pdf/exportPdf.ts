@@ -1,7 +1,7 @@
 import {
-  PDFDocument, StandardFonts, beginText, closePath, concatTransformationMatrix, endText, fill, lineTo, moveTo,
+  PDFDocument, StandardFonts, beginText, closePath, concatTransformationMatrix, drawObject, endText, fill, lineTo, moveTo,
   popGraphicsState, pushGraphicsState, rectangle, rgb, setFillingColor, setFontAndSize, setGraphicsState,
-  setLineWidth, setStrokingColor, showText, stroke, type PDFFont, type PDFName, type PDFOperator, type PDFPage,
+  setLineWidth, setStrokingColor, showText, stroke, type PDFFont, type PDFImage, type PDFName, type PDFOperator, type PDFPage,
 } from 'pdf-lib'
 import type { Notebook, Page, PageElement, StrokeData, TextData } from '../db/types'
 import { GRID_SPACING, PAPER_COLOR, gridLines } from '../editor/paper'
@@ -58,31 +58,67 @@ export function wrapText(text: string, maxWidth: number, measure: (s: string) =>
   return lines
 }
 
-/** Troca caracteres que a fonte padrão do PDF não tem (emoji etc.) por "?". */
-function makeSanitizer(font: PDFFont) {
-  const cache = new Map<string, boolean>()
-  return (s: string) =>
-    Array.from(s)
-      .map((ch) => {
-        if (!cache.has(ch)) {
-          try {
-            font.encodeText(ch)
-            cache.set(ch, true)
-          } catch {
-            cache.set(ch, false)
-          }
-        }
-        return cache.get(ch) ? ch : '?'
-      })
-      .join('')
+/**
+ * Caractere que a fonte do PDF não tem (emoji, π, √, ≤…) desenhado como imagem.
+ * Medidas em "em" (multiplicar pelo tamanho da fonte).
+ */
+export interface GlyphImage {
+  png: Uint8Array
+  /** Quanto o "cursor" anda depois do caractere. */
+  advance: number
+  width: number
+  height: number
+  /** Distância do topo da imagem até a linha de base do texto. */
+  baseline: number
+  /** Quanto a imagem começa antes da posição do cursor. */
+  left: number
 }
+export type GlyphRenderer = (glyph: string, color: string) => Promise<GlyphImage>
+
+const graphemes = (text: string): string[] =>
+  typeof Intl !== 'undefined' && 'Segmenter' in Intl
+    ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text), (s) => s.segment)
+    : Array.from(text)
+
+/** Divide a linha em trechos que a fonte tem e caracteres (grafemas inteiros, ex.: 👍🏽) que viram imagem. */
+export function splitRuns(text: string, encodable: (g: string) => boolean): { text: string; glyph: boolean }[] {
+  const runs: { text: string; glyph: boolean }[] = []
+  for (const g of graphemes(text)) {
+    const glyph = !encodable(g)
+    const last = runs[runs.length - 1]
+    if (!glyph && last && !last.glyph) last.text += g
+    else runs.push({ text: g, glyph })
+  }
+  return runs
+}
+
+function makeEncodable(font: PDFFont) {
+  const cache = new Map<string, boolean>()
+  return (g: string) => {
+    let ok = cache.get(g)
+    if (ok === undefined) {
+      try {
+        font.encodeText(g)
+        ok = true
+      } catch {
+        ok = false
+      }
+      cache.set(g, ok)
+    }
+    return ok
+  }
+}
+
+const glyphKey = (glyph: string, color: string) => `${glyph}\u0000${color}`
 
 interface Ctx {
   page: PDFPage
   font: PDFFont
   // PDFName direto: `.asString()` inclui a barra ("/Nome") e gravaria "//Nome" no conteúdo
   fontKey: PDFName
-  sanitize: (s: string) => string
+  encodable: (g: string) => boolean
+  glyphs: Map<string, { image: PDFImage; m: GlyphImage }>
+  imageName: (image: PDFImage) => PDFName
   gs: (opacity: number, multiply: boolean) => PDFName
 }
 
@@ -99,23 +135,50 @@ function strokeOps(data: StrokeData, ctx: Ctx): PDFOperator[] {
 
 function textOps(data: TextData, ctx: Ctx): PDFOperator[] {
   const size = data.fontSize
-  const measure = (s: string) => ctx.font.widthOfTextAtSize(ctx.sanitize(s), size)
+  const glyphOf = (g: string) => ctx.glyphs.get(glyphKey(g, data.color))
+  // sem imagem (exportação fora do navegador), o caractere vira "?"
+  const runWidth = (r: { text: string; glyph: boolean }) => {
+    if (!r.glyph) return ctx.font.widthOfTextAtSize(r.text, size)
+    const g = glyphOf(r.text)
+    return g ? g.m.advance * size : ctx.font.widthOfTextAtSize('?', size)
+  }
+  const measure = (s: string) => splitRuns(s, ctx.encodable).reduce((w, r) => w + runWidth(r), 0)
   const lines = wrapText(data.text, data.width - TEXT_PADDING * 2, measure)
   const lineHeight = size * TEXT_LINE_HEIGHT
   const ops: PDFOperator[] = [pushGraphicsState(), setFillingColor(hexToRgb(data.color))]
-  lines.forEach((line, i) => {
-    if (!line) return
-    const baseline = data.y + TEXT_PADDING + i * lineHeight + (lineHeight - size) / 2 + size * 0.8
+  const showAt = (str: string, x: number, baseline: number) =>
     // o sistema de coordenadas do app tem y para baixo: desvira só o texto
     ops.push(
       pushGraphicsState(),
-      concatTransformationMatrix(1, 0, 0, -1, data.x + TEXT_PADDING, baseline),
+      concatTransformationMatrix(1, 0, 0, -1, x, baseline),
       beginText(),
       setFontAndSize(ctx.fontKey, size),
-      showText(ctx.font.encodeText(ctx.sanitize(line))),
+      showText(ctx.font.encodeText(str)),
       endText(),
       popGraphicsState(),
     )
+  lines.forEach((line, i) => {
+    if (!line) return
+    const baseline = data.y + TEXT_PADDING + i * lineHeight + (lineHeight - size) / 2 + size * 0.8
+    let x = data.x + TEXT_PADDING
+    for (const run of splitRuns(line, ctx.encodable)) {
+      const g = run.glyph ? glyphOf(run.text) : undefined
+      if (run.glyph && g) {
+        const w = g.m.width * size
+        const h = g.m.height * size
+        const top = baseline - g.m.baseline * size
+        // imagem: quadrado unitário com y para cima → retângulo na página, desvirado
+        ops.push(
+          pushGraphicsState(),
+          concatTransformationMatrix(w, 0, 0, -h, x - g.m.left * size, top + h),
+          drawObject(ctx.imageName(g.image)),
+          popGraphicsState(),
+        )
+      } else {
+        showAt(run.glyph ? '?' : run.text, x, baseline)
+      }
+      x += runWidth(run)
+    }
   })
   ops.push(popGraphicsState())
   return ops
@@ -142,18 +205,40 @@ export interface ExportInput {
   elements: Record<string, PageElement[]>
   /** Bytes do PDF original (cadernos do tipo PDF). */
   pdfBytes?: ArrayBuffer
+  /** Desenha emoji e símbolos que a fonte do PDF não tem. Sem ele, viram "?". */
+  renderGlyph?: GlyphRenderer
 }
 
 /** Gera o PDF com as anotações gravadas. Em PDFs importados, o conteúdo original é preservado. */
-export async function exportNotebookPdf({ notebook, pages, elements, pdfBytes }: ExportInput): Promise<Uint8Array> {
+export async function exportNotebookPdf({ notebook, pages, elements, pdfBytes, renderGlyph }: ExportInput): Promise<Uint8Array> {
   const isPdf = notebook.kind === 'pdf'
   if (isPdf && !pdfBytes) throw new Error('O arquivo PDF original não está neste aparelho.')
   const doc = isPdf ? await PDFDocument.load(pdfBytes!, { ignoreEncryption: true }) : await PDFDocument.create()
   doc.setTitle(notebook.title)
   doc.setProducer('Caderno')
   const font = await doc.embedFont(StandardFonts.Helvetica)
-  const sanitize = makeSanitizer(font)
+  const encodable = makeEncodable(font)
   const source = isPdf ? doc.getPages() : []
+
+  // emoji/símbolos: desenha cada um uma vez (por cor) e reaproveita a imagem no documento todo
+  const glyphs = new Map<string, { image: PDFImage; m: GlyphImage }>()
+  if (renderGlyph) {
+    for (const page of pages) {
+      for (const el of elements[page.id] ?? []) {
+        if (el.data.type !== 'text') continue
+        for (const run of splitRuns(el.data.text, encodable)) {
+          const key = glyphKey(run.text, el.data.color)
+          if (!run.glyph || glyphs.has(key) || !run.text.trim()) continue
+          try {
+            const m = await renderGlyph(run.text, el.data.color)
+            glyphs.set(key, { image: await doc.embedPng(m.png), m })
+          } catch {
+            /* sem imagem para este caractere: cai no "?" */
+          }
+        }
+      }
+    }
+  }
 
   for (const page of pages) {
     const pdfPage = isPdf && page.pdfPageIndex !== null ? source[page.pdfPageIndex] : doc.addPage([page.width, page.height])
@@ -163,11 +248,21 @@ export async function exportNotebookPdf({ notebook, pages, elements, pdfBytes }:
       : viewportToPdfMatrix({ x: 0, y: 0, width: page.width, height: page.height }, 0)
 
     const states = new Map<string, PDFName>()
+    const images = new Map<PDFImage, PDFName>()
     const ctx: Ctx = {
       page: pdfPage,
       font,
       fontKey: pdfPage.node.newFontDictionary(font.name, font.ref),
-      sanitize,
+      encodable,
+      glyphs,
+      imageName: (image) => {
+        let name = images.get(image)
+        if (!name) {
+          name = pdfPage.node.newXObject('Img', image.ref)
+          images.set(image, name)
+        }
+        return name
+      },
       gs: (opacity, multiply) => {
         const key = `${opacity}-${multiply}`
         if (!states.has(key)) {
