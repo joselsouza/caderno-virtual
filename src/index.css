@@ -187,6 +187,10 @@ textarea.text-el { pointer-events: auto; resize: none; outline: none; border-col
 .selection-actions button.danger { color: #ff9b91; }
 .toolbar-sync { margin-left: auto; }
 .selection-handle {
-  position: absolute; right: -3px; bottom: -3px; width: 18px; height: 18px; border-radius: 50%;
+  position: absolute; width: 18px; height: 18px; border-radius: 50%;
   background: #fff; border: 2px solid var(--accent); box-shadow: var(--shadow);
 }
+.selection-handle.nw { left: -3px; top: -3px; }
+.selection-handle.ne { right: -3px; top: -3px; }
+.selection-handle.sw { left: -3px; bottom: -3px; }
+.selection-handle.se { right: -3px; bottom: -3px; }

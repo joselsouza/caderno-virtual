@@ -6,8 +6,9 @@ import { renderScale, sizeCanvas } from './canvasSize'
 import { useDoc } from './docStore'
 import { DEFAULT_FONT_SIZE, useEditor } from './editorStore'
 import {
-  elementBounds, hitTestElement, isElementInLasso, rectContains, resizeFactor, resizeTextWidth, scaleElement,
-  topElementAt, translateElement, unionRects, withFontSize, type Rect, type Vec,
+  CORNERS, anchorFor, cornerAt, elementBounds, hitTestElement, isElementInLasso, rectContains, resizeFactor,
+  resizeTextWidth, scaleElement, topElementAt, translateElement, unionRects, withFontSize,
+  type Corner, type Rect, type Vec,
 } from './geometry'
 import { drawPaper } from './paper'
 import { drawStroke, paintOrder } from './strokes'
@@ -19,7 +20,7 @@ type Gesture =
   | { kind: 'erase'; pointerId: number; removed: Map<string, PageElement> }
   | { kind: 'lasso'; pointerId: number; points: Vec[] }
   | { kind: 'move'; pointerId: number; startX: number; startY: number; result: PageElement[] | null }
-  | { kind: 'resize'; pointerId: number; bounds: Rect; textOnly: boolean; result: PageElement[] | null }
+  | { kind: 'resize'; pointerId: number; bounds: Rect; corner: Corner; textOnly: boolean; result: PageElement[] | null }
 
 /** Raio (em px de tela) da área de toque da alça de redimensionar. */
 const HANDLE_HIT_PX = 22
@@ -205,10 +206,10 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
       eraseAt(g, x, y)
     } else if (tool === 'select') {
       const b = selectionBounds
-      const onHandle = b && Math.hypot(x - (b.x + b.width), y - (b.y + b.height)) <= HANDLE_HIT_PX / zoom
-      if (b && onHandle) {
+      const corner = b ? cornerAt(b, x, y, HANDLE_HIT_PX / zoom) : undefined
+      if (b && corner) {
         const textOnly = selected.every((el) => el.data.type === 'text')
-        gesture.current = { kind: 'resize', pointerId: e.pointerId, bounds: b, textOnly, result: null }
+        gesture.current = { kind: 'resize', pointerId: e.pointerId, bounds: b, corner, textOnly, result: null }
       } else if (b && rectContains(b, x, y, 8 / zoom)) {
         gesture.current = { kind: 'move', pointerId: e.pointerId, startX: x, startY: y, result: null }
       } else {
@@ -241,10 +242,12 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
         const dy = pt[1] - g.startY
         g.result = selected.map((el) => translateElement(el, dx, dy))
       } else {
-        const { bounds } = g
+        const { bounds, corner } = g
+        const [ax, ay] = anchorFor(bounds, corner)
+        const s = resizeFactor(bounds, corner, pt[0], pt[1])
         g.result = g.textOnly
-          ? selected.map((el) => resizeTextWidth(el, bounds, pt[0]))
-          : selected.map((el) => scaleElement(el, bounds.x, bounds.y, resizeFactor(bounds, pt[0], pt[1])))
+          ? selected.map((el) => resizeTextWidth(el, bounds, corner, pt[0]))
+          : selected.map((el) => scaleElement(el, ax, ay, s))
       }
     }
     if ((g.kind === 'move' || g.kind === 'resize') && g.result) setPreview(g.result)
@@ -318,7 +321,7 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
                 height: shownBounds.height * zoom + 12,
               }}
             >
-              <span className="selection-handle" aria-hidden="true" />
+              {!dragging && CORNERS.map((c) => <span key={c} className={`selection-handle ${c}`} aria-hidden="true" />)}
               {!dragging && (
                 <div className="selection-actions" onPointerDown={(e) => e.stopPropagation()}>
                   {hasText && (

@@ -128,14 +128,38 @@ export const MIN_TEXT_WIDTH = 40
 const MIN_SCALE = 0.1
 const MAX_SCALE = 8
 
-/** Fator de escala ao arrastar o canto inferior direito de `bounds` até (x, y). */
-export function resizeFactor(bounds: Rect, x: number, y: number): number {
-  const rx = (x - bounds.x) / Math.max(bounds.width, 1)
-  const ry = (y - bounds.y) / Math.max(bounds.height, 1)
+export type Corner = 'nw' | 'ne' | 'sw' | 'se'
+export const CORNERS: Corner[] = ['nw', 'ne', 'sw', 'se']
+
+export function cornerPoint(b: Rect, c: Corner): Vec {
+  return [c[1] === 'w' ? b.x : b.x + b.width, c[0] === 'n' ? b.y : b.y + b.height]
+}
+
+/** Ponto fixo ao arrastar um canto: o canto oposto. */
+export function anchorFor(b: Rect, c: Corner): Vec {
+  const opposite = `${c[0] === 'n' ? 's' : 'n'}${c[1] === 'w' ? 'e' : 'w'}` as Corner
+  return cornerPoint(b, opposite)
+}
+
+/** Canto cuja alça está a até `radius` do ponto, ou undefined. */
+export function cornerAt(b: Rect, x: number, y: number, radius: number): Corner | undefined {
+  return CORNERS.find((c) => {
+    const [cx, cy] = cornerPoint(b, c)
+    return Math.hypot(x - cx, y - cy) <= radius
+  })
+}
+
+/** Fator de escala proporcional ao arrastar o canto `corner` de `bounds` até (x, y). */
+export function resizeFactor(bounds: Rect, corner: Corner, x: number, y: number): number {
+  const [ax, ay] = anchorFor(bounds, corner)
+  const [cx, cy] = cornerPoint(bounds, corner)
+  // projeção na direção do canto: passar do canto oposto não inverte o desenho
+  const rx = ((x - ax) * Math.sign(cx - ax)) / Math.max(bounds.width, 1)
+  const ry = ((y - ay) * Math.sign(cy - ay)) / Math.max(bounds.height, 1)
   return Math.min(MAX_SCALE, Math.max(MIN_SCALE, (rx + ry) / 2))
 }
 
-/** Escala proporcional a partir de um ponto fixo (o canto superior esquerdo da seleção). */
+/** Escala proporcional a partir de um ponto fixo (o canto oposto ao arrastado). */
 export function scaleElement(el: PageElement, ax: number, ay: number, s: number): PageElement {
   const t = (v: number, a: number) => a + (v - a) * s
   if (el.data.type === 'text') {
@@ -157,9 +181,13 @@ export function scaleElement(el: PageElement, ax: number, ay: number, s: number)
 }
 
 /** Caixa de texto: muda só a largura (o texto quebra as linhas de novo); a fonte fica no A−/A+. */
-export function resizeTextWidth(el: PageElement, bounds: Rect, x: number): PageElement {
+export function resizeTextWidth(el: PageElement, bounds: Rect, corner: Corner, x: number): PageElement {
   if (el.data.type !== 'text') return el
-  const ratio = Math.max(MIN_SCALE, (x - bounds.x) / Math.max(bounds.width, 1))
-  const offset = el.data.x - bounds.x
-  return { ...el, data: { ...el.data, x: bounds.x + offset * ratio, width: Math.max(MIN_TEXT_WIDTH, el.data.width * ratio) } }
+  const [ax] = anchorFor(bounds, corner)
+  const [cx] = cornerPoint(bounds, corner)
+  const ratio = Math.max(MIN_SCALE, ((x - ax) * Math.sign(cx - ax)) / Math.max(bounds.width, 1))
+  const width = Math.max(MIN_TEXT_WIDTH, el.data.width * ratio)
+  // âncora à direita (alças da esquerda): a borda direita fica parada
+  const nx = cx < ax ? ax - (ax - el.data.x - el.data.width) * ratio - width : ax + (el.data.x - ax) * ratio
+  return { ...el, data: { ...el.data, x: nx, width } }
 }
