@@ -6,8 +6,8 @@ import { renderScale, sizeCanvas } from './canvasSize'
 import { useDoc } from './docStore'
 import { DEFAULT_FONT_SIZE, useEditor } from './editorStore'
 import {
-  elementBounds, hitTestElement, isElementInLasso, rectContains, topElementAt, translateElement,
-  unionRects, withFontSize, type Vec,
+  elementBounds, hitTestElement, isElementInLasso, rectContains, resizeFactor, resizeTextWidth, scaleElement,
+  topElementAt, translateElement, unionRects, withFontSize, type Rect, type Vec,
 } from './geometry'
 import { drawPaper } from './paper'
 import { drawStroke, paintOrder } from './strokes'
@@ -18,7 +18,11 @@ type Gesture =
   | { kind: 'draw'; pointerId: number; data: StrokeData }
   | { kind: 'erase'; pointerId: number; removed: Map<string, PageElement> }
   | { kind: 'lasso'; pointerId: number; points: Vec[] }
-  | { kind: 'move'; pointerId: number; startX: number; startY: number; dx: number; dy: number }
+  | { kind: 'move'; pointerId: number; startX: number; startY: number; result: PageElement[] | null }
+  | { kind: 'resize'; pointerId: number; bounds: Rect; textOnly: boolean; result: PageElement[] | null }
+
+/** Raio (em px de tela) da área de toque da alça de redimensionar. */
+const HANDLE_HIT_PX = 22
 
 const EMPTY: PageElement[] = []
 const NO_IDS = new Set<string>()
@@ -52,13 +56,16 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
 
   const gesture = useRef<Gesture | null>(null)
   const frame = useRef(0)
-  const [dragOffset, setDragOffset] = useState<{ dx: number; dy: number } | null>(null)
+  // Versão provisória dos itens selecionados enquanto são movidos ou redimensionados
+  const [preview, setPreview] = useState<PageElement[] | null>(null)
   const [hidden, setHidden] = useState<Set<string>>(NO_IDS)
 
   const selectedIds = useMemo(() => (selection ? new Set(selection.ids) : NO_IDS), [selection])
   const selected = useMemo(() => elements.filter((e) => selectedIds.has(e.id)), [elements, selectedIds])
   const selectionBounds = useMemo(() => unionRects(selected.map(elementBounds)), [selected])
-  const dragging = dragOffset !== null
+  const previewMap = useMemo(() => (preview ? new Map(preview.map((e) => [e.id, e])) : null), [preview])
+  const shownBounds = useMemo(() => (preview ? unionRects(preview.map(elementBounds)) : selectionBounds), [preview, selectionBounds])
+  const dragging = preview !== null
 
   const elementsRef = useRef(elements)
   useLayoutEffect(() => {
@@ -138,11 +145,10 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
       ctx.strokeStyle = '#2563eb'
       ctx.stroke()
     }
-    if (g.kind === 'move') {
-      ctx.translate(g.dx, g.dy)
-      for (const el of paintOrder(selected)) if (el.data.type === 'stroke') drawStroke(ctx, el.data)
+    if ((g.kind === 'move' || g.kind === 'resize') && g.result) {
+      for (const el of paintOrder(g.result)) if (el.data.type === 'stroke') drawStroke(ctx, el.data)
     }
-  }, [scale, zoom, selected])
+  }, [scale, zoom])
 
   const renderLiveRef = useRef(renderLive)
   useLayoutEffect(() => {
@@ -198,8 +204,13 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
       gesture.current = g
       eraseAt(g, x, y)
     } else if (tool === 'select') {
-      if (selectionBounds && rectContains(selectionBounds, x, y, 8 / zoom)) {
-        gesture.current = { kind: 'move', pointerId: e.pointerId, startX: x, startY: y, dx: 0, dy: 0 }
+      const b = selectionBounds
+      const onHandle = b && Math.hypot(x - (b.x + b.width), y - (b.y + b.height)) <= HANDLE_HIT_PX / zoom
+      if (b && onHandle) {
+        const textOnly = selected.every((el) => el.data.type === 'text')
+        gesture.current = { kind: 'resize', pointerId: e.pointerId, bounds: b, textOnly, result: null }
+      } else if (b && rectContains(b, x, y, 8 / zoom)) {
+        gesture.current = { kind: 'move', pointerId: e.pointerId, startX: x, startY: y, result: null }
       } else {
         if (useEditor.getState().selection) setSelection(null)
         gesture.current = { kind: 'lasso', pointerId: e.pointerId, points: [[x, y]] }
@@ -225,12 +236,18 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
         eraseAt(g, pt[0], pt[1])
       } else if (g.kind === 'lasso') {
         g.points.push([pt[0], pt[1]])
+      } else if (g.kind === 'move') {
+        const dx = pt[0] - g.startX
+        const dy = pt[1] - g.startY
+        g.result = selected.map((el) => translateElement(el, dx, dy))
       } else {
-        g.dx = pt[0] - g.startX
-        g.dy = pt[1] - g.startY
+        const { bounds } = g
+        g.result = g.textOnly
+          ? selected.map((el) => resizeTextWidth(el, bounds, pt[0]))
+          : selected.map((el) => scaleElement(el, bounds.x, bounds.y, resizeFactor(bounds, pt[0], pt[1])))
       }
     }
-    if (g.kind === 'move') setDragOffset({ dx: g.dx, dy: g.dy })
+    if ((g.kind === 'move' || g.kind === 'resize') && g.result) setPreview(g.result)
     schedule()
   }
 
@@ -257,8 +274,9 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
         : elements.filter((el) => isElementInLasso(el, g.points)).map((el) => el.id)
       setSelection(ids.length ? { pageId: page.id, ids } : null)
     } else {
-      if (g.dx || g.dy) commit(selected.map((el) => ({ before: el, after: translateElement(el, g.dx, g.dy) })))
-      setDragOffset(null)
+      const result = g.result
+      if (result) commit(selected.map((el, i) => ({ before: el, after: result[i] })))
+      setPreview(null)
       clearLive()
     }
   }
@@ -271,7 +289,6 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
     setSelection(null)
   }
 
-  const off = dragOffset ?? { dx: 0, dy: 0 }
   const width = page.width * zoom
   const height = page.height * zoom
 
@@ -281,7 +298,7 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
         <>
           <canvas ref={bgRef} className="layer" style={{ width, height }} />
           <canvas ref={inkRef} className="layer ink" style={{ width, height }} />
-          <TextLayer page={page} elements={elements} zoom={zoom} dragOffset={dragOffset} selectedIds={selectedIds} />
+          <TextLayer page={page} elements={elements} zoom={zoom} overrides={previewMap} />
           <canvas
             ref={liveRef}
             className={`layer live tool-${tool}`}
@@ -291,16 +308,17 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
           />
-          {selectionBounds && tool === 'select' && (
+          {shownBounds && tool === 'select' && (
             <div
               className="selection-box"
               style={{
-                left: (selectionBounds.x + off.dx) * zoom - 6,
-                top: (selectionBounds.y + off.dy) * zoom - 6,
-                width: selectionBounds.width * zoom + 12,
-                height: selectionBounds.height * zoom + 12,
+                left: shownBounds.x * zoom - 6,
+                top: shownBounds.y * zoom - 6,
+                width: shownBounds.width * zoom + 12,
+                height: shownBounds.height * zoom + 12,
               }}
             >
+              <span className="selection-handle" aria-hidden="true" />
               {!dragging && (
                 <div className="selection-actions" onPointerDown={(e) => e.stopPropagation()}>
                   {hasText && (

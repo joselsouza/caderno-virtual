@@ -7,10 +7,10 @@ import { registerTextEditor } from './textFlush'
 
 const DEFAULT_WIDTH = 260
 
-function boxStyle(data: Pick<TextData, 'x' | 'y' | 'width' | 'fontSize' | 'color'>, zoom: number, offset?: { dx: number; dy: number }) {
+function boxStyle(data: Pick<TextData, 'x' | 'y' | 'width' | 'fontSize' | 'color'>, zoom: number) {
   return {
-    left: (data.x + (offset?.dx ?? 0)) * zoom,
-    top: (data.y + (offset?.dy ?? 0)) * zoom,
+    left: data.x * zoom,
+    top: data.y * zoom,
     width: data.width * zoom,
     fontSize: data.fontSize * zoom,
     lineHeight: TEXT_LINE_HEIGHT,
@@ -71,11 +71,11 @@ interface Props {
   page: Page
   elements: PageElement[]
   zoom: number
-  dragOffset: { dx: number; dy: number } | null
-  selectedIds: Set<string>
+  /** Versões provisórias (mover/redimensionar) que substituem o elemento na tela. */
+  overrides: Map<string, PageElement> | null
 }
 
-export function TextLayer({ page, elements, zoom, dragOffset, selectedIds }: Props) {
+export function TextLayer({ page, elements, zoom, overrides }: Props) {
   const tool = useEditor((s) => s.tool)
   const penColor = useEditor((s) => s.pen.color)
   const editingId = useEditor((s) => s.editingTextId)
@@ -105,12 +105,12 @@ export function TextLayer({ page, elements, zoom, dragOffset, selectedIds }: Pro
             />
           )
         }
-        const offset = dragOffset && selectedIds.has(el.id) ? dragOffset : undefined
+        const shown = (overrides?.get(el.id)?.data ?? data) as TextData
         return (
           <div
             key={el.id}
             className="text-el"
-            style={boxStyle(data, zoom, offset)}
+            style={boxStyle(shown, zoom)}
             onPointerDown={(e) => {
               if (tool !== 'text') return
               e.stopPropagation()

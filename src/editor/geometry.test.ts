@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { PageElement, StrokeData, TextData } from '../db/types'
 import {
-  distanceToSegment, hitTestStroke, isElementInLasso, pointInPolygon, strokeBounds, textBounds,
+  distanceToSegment, hitTestStroke, resizeFactor, resizeTextWidth, scaleElement, isElementInLasso, pointInPolygon, strokeBounds, textBounds,
   topElementAt, translateElement, unionRects, withFontSize, type Vec,
 } from './geometry'
 
@@ -78,5 +78,32 @@ describe('geometria', () => {
     expect((withFontSize(el(text({ fontSize: 18 })), 2).data as TextData).fontSize).toBe(20)
     expect((withFontSize(el(text({ fontSize: 9 })), -4).data as TextData).fontSize).toBe(8)
     expect((withFontSize(el(text({ fontSize: 95 })), 4).data as TextData).fontSize).toBe(96)
+  })
+})
+
+describe('redimensionar seleção', () => {
+  const box = { x: 100, y: 100, width: 200, height: 100 }
+
+  it('fator pela alça do canto, com limites', () => {
+    expect(resizeFactor(box, 500, 300)).toBe(2)
+    expect(resizeFactor(box, 200, 150)).toBe(0.5)
+    expect(resizeFactor(box, 0, 0)).toBe(0.1)
+  })
+
+  it('escala traço a partir do canto superior esquerdo, incluindo a espessura', () => {
+    const s = scaleElement(el(stroke([[100, 100], [300, 200]], 4)), 100, 100, 2)
+    expect((s.data as StrokeData).points.map(([x, y]) => [x, y])).toEqual([[100, 100], [500, 300]])
+    expect((s.data as StrokeData).size).toBe(8)
+  })
+
+  it('escala texto junto com outros itens (posição, largura e fonte)', () => {
+    const t = scaleElement(el(text({ x: 150, y: 120, width: 100, fontSize: 18 })), 100, 100, 2)
+    expect(t.data).toMatchObject({ x: 200, y: 140, width: 200, fontSize: 36 })
+  })
+
+  it('caixa só de texto muda a largura e mantém a fonte', () => {
+    const t = resizeTextWidth(el(text({ x: 100, width: 200, fontSize: 18 })), box, 400)
+    expect(t.data).toMatchObject({ x: 100, width: 300, fontSize: 18 })
+    expect((resizeTextWidth(el(text({ x: 100, width: 200 })), box, 101).data as TextData).width).toBe(40)
   })
 })

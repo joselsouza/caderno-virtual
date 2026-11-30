@@ -123,3 +123,43 @@ export function withFontSize(el: PageElement, delta: number): PageElement {
   const fontSize = Math.min(MAX_FONT, Math.max(MIN_FONT, el.data.fontSize + delta))
   return { ...el, data: { ...el.data, fontSize } }
 }
+
+export const MIN_TEXT_WIDTH = 40
+const MIN_SCALE = 0.1
+const MAX_SCALE = 8
+
+/** Fator de escala ao arrastar o canto inferior direito de `bounds` até (x, y). */
+export function resizeFactor(bounds: Rect, x: number, y: number): number {
+  const rx = (x - bounds.x) / Math.max(bounds.width, 1)
+  const ry = (y - bounds.y) / Math.max(bounds.height, 1)
+  return Math.min(MAX_SCALE, Math.max(MIN_SCALE, (rx + ry) / 2))
+}
+
+/** Escala proporcional a partir de um ponto fixo (o canto superior esquerdo da seleção). */
+export function scaleElement(el: PageElement, ax: number, ay: number, s: number): PageElement {
+  const t = (v: number, a: number) => a + (v - a) * s
+  if (el.data.type === 'text') {
+    const d = el.data
+    return {
+      ...el,
+      data: {
+        ...d, x: t(d.x, ax), y: t(d.y, ay),
+        width: Math.max(MIN_TEXT_WIDTH, d.width * s),
+        fontSize: Math.min(MAX_FONT, Math.max(MIN_FONT, d.fontSize * s)),
+      },
+    }
+  }
+  const d = el.data
+  return {
+    ...el,
+    data: { ...d, size: Math.max(0.5, d.size * s), points: d.points.map(([x, y, p]) => [t(x, ax), t(y, ay), p]) },
+  }
+}
+
+/** Caixa de texto: muda só a largura (o texto quebra as linhas de novo); a fonte fica no A−/A+. */
+export function resizeTextWidth(el: PageElement, bounds: Rect, x: number): PageElement {
+  if (el.data.type !== 'text') return el
+  const ratio = Math.max(MIN_SCALE, (x - bounds.x) / Math.max(bounds.width, 1))
+  const offset = el.data.x - bounds.x
+  return { ...el, data: { ...el.data, x: bounds.x + offset * ratio, width: Math.max(MIN_TEXT_WIDTH, el.data.width * ratio) } }
+}

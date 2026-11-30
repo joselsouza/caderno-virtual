@@ -45,9 +45,11 @@ São três etapas: criar o projeto no Supabase, criar a credencial OAuth no Goog
 ### 1. Supabase: projeto, tabelas e chaves
 
 1. Em <https://supabase.com/dashboard>, crie um projeto.
-2. **SQL Editor** → cole o conteúdo de [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql) → **Run**.
-   O script cria as tabelas `notebooks`, `pages` e `elements` com RLS (cada usuário só vê os próprios dados)
-   e o bucket privado `pdfs`.
+2. **SQL Editor** → rode, nesta ordem, cada script de `supabase/migrations/` (cole → **Run** → *"Success. No rows returned"*):
+   - [`0001_init.sql`](supabase/migrations/0001_init.sql): tabelas `notebooks`, `pages` e `elements` com RLS
+     (cada usuário só vê os próprios dados) e o bucket privado `pdfs`;
+   - [`0002_grants.sql`](supabase/migrations/0002_grants.sql): libera essas tabelas para usuários logados.
+     Projetos novos do Supabase não fazem isso sozinhos; sem esse passo, a sincronização dá `permission denied`.
 3. **Project Settings → API** (ou **API Keys**): copie a **Project URL** e a chave **anon / publishable**
    para o `.env.local`:
    ```
@@ -92,6 +94,8 @@ Reinicie o `npm run dev`, abra `http://localhost:5180` e clique em **Entrar com 
 | `redirect_uri_mismatch` (tela do Google) | o URI de callback do Supabase não está no cliente OAuth do Google |
 | Volta para `localhost:3000` ou para a URL errada | Site URL ou Redirect URLs do Supabase não incluem `http://localhost:5180/**` |
 | `Access blocked: app not verified` | seu e-mail não está em "Usuários de teste" |
+| "Erro ao sincronizar" com `permission denied` / `42501` | falta rodar `0002_grants.sql` |
+| A URL termina em `/rest/v1/` | use só `https://SEU-PROJETO.supabase.co` no `.env.local` |
 
 ## Testar no iPad
 
