@@ -158,12 +158,12 @@ function FolderArt() {
   )
 }
 
-/** "2 cadernos · 1 documento" — PDFs contam como documentos, não como cadernos. */
+/** "2 cadernos · 1 PDF" — PDFs contam à parte, não como cadernos. */
 function folderCountLabel({ notebooks, docs }: { notebooks: number; docs: number }): string {
-  // espaço inquebrável: a linha só quebra no "·", nunca no meio de "1 documento"
+  // espaço inquebrável: a linha só quebra no "·", nunca no meio de "1 PDF"
   const nb = notebooks === 1 ? '1\u00a0caderno' : `${notebooks}\u00a0cadernos`
   if (!docs) return nb
-  const dc = docs === 1 ? '1\u00a0documento' : `${docs}\u00a0documentos`
+  const dc = docs === 1 ? '1\u00a0PDF' : `${docs}\u00a0PDF's`
   return notebooks ? `${nb} · ${dc}` : dc
 }
 
@@ -304,7 +304,7 @@ export function LibraryPage({ view = 'home' }: { view?: LibraryView }) {
         : listView === 'folders' ? false
           : folderOf(n) === folderId,
   )
-  /** Por pasta: quantos cadernos e quantos documentos (PDFs). */
+  /** Por pasta: quantos cadernos e quantos PDFs. */
   const counts = useMemo(() => {
     const m = new Map<string, { notebooks: number; docs: number }>()
     for (const n of allNotebooks ?? []) {
@@ -349,12 +349,12 @@ export function LibraryPage({ view = 'home' }: { view?: LibraryView }) {
 
   const showFolders = ((view === 'home' && !folderId) || view === 'folders') && (folders?.length ?? 0) > 0
   const empty = !loading && (notebooks?.length ?? 0) === 0 && !showFolders
-  // No painel principal e nas pastas, PDFs ficam em "Documentos", separados dos cadernos.
+  // No painel principal e nas pastas, PDFs ficam em "PDF's", separados dos cadernos.
   const sections = listView
     ? [{ title: VIEW_TITLES[listView], items: notebooks ?? [] }].filter((s) => s.items.length)
     : [
         { title: 'Cadernos', items: (notebooks ?? []).filter((n) => n.kind === 'notebook') },
-        { title: 'Documentos', items: (notebooks ?? []).filter((n) => n.kind === 'pdf') },
+        { title: "PDF's", items: (notebooks ?? []).filter((n) => n.kind === 'pdf') },
       ].filter((s) => s.items.length)
   // títulos só quando há mais de um grupo na tela
   const showTitles = !listView && sections.length + (showFolders ? 1 : 0) > 1

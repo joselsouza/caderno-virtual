@@ -202,15 +202,15 @@ describe('menu do perfil: Minhas pastas | Meus cadernos | PDF\'s', () => {
     expect(screen.getByRole('heading', { level: 3, name: 'Rascunhos' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 3, name: 'Edital' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 3, name: 'Redes' })).not.toBeInTheDocument()
-    // PDFs não ficam entre os cadernos: vão para "Documentos"
+    // PDFs não ficam entre os cadernos: vão para "PDF's"
     const cadernos = screen.getByRole('region', { name: 'Cadernos' })
-    const documentos = screen.getByRole('region', { name: 'Documentos' })
+    const pdfs = screen.getByRole('region', { name: "PDF's" })
     expect(within(cadernos).getByRole('heading', { level: 3, name: 'Rascunhos' })).toBeInTheDocument()
     expect(within(cadernos).queryByRole('heading', { level: 3, name: 'Edital' })).not.toBeInTheDocument()
-    expect(within(documentos).getByRole('heading', { level: 3, name: 'Edital' })).toBeInTheDocument()
-    expect(screen.getByText('Documentos')).toBeInTheDocument()
-    // a pasta conta cadernos e documentos separados
-    expect(screen.getByText('1 caderno · 1 documento')).toBeInTheDocument()
+    expect(within(pdfs).getByRole('heading', { level: 3, name: 'Edital' })).toBeInTheDocument()
+    expect(within(pdfs).getByText("PDF's", { selector: 'h2' })).toBeInTheDocument()
+    // a pasta conta cadernos e PDFs separados
+    expect(screen.getByText('1 caderno · 1 PDF')).toBeInTheDocument()
 
     const go = async (item: string) => {
       await u.click(screen.getByRole('button', { name: /^Menu de/ }))
