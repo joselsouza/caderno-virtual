@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useAuth } from '../auth/context'
@@ -8,11 +8,12 @@ import {
 } from '../db/repo'
 import type { Folder, Notebook, PaperType } from '../db/types'
 import { Icon } from '../components/Icon'
-import { InstallHint } from '../components/InstallHint'
 import { Logo } from '../components/Logo'
 import { COVER_COLORS, coverName, isLightColor, normalizeCover } from '../lib/covers'
 import { Modal } from '../components/Modal'
+import { ProfileMenu } from '../components/ProfileMenu'
 import { SyncBadge } from '../components/SyncBadge'
+import { useClickOutside } from '../components/useClickOutside'
 
 type Dialog =
   | { kind: 'new' }
@@ -23,16 +24,6 @@ type Dialog =
   | { kind: 'renameFolder'; folder: Folder }
   | { kind: 'deleteFolder'; folder: Folder }
   | null
-
-/** Fecha um menu ao tocar fora dele. */
-function useClickOutside(ref: RefObject<HTMLElement | null>, open: boolean, close: () => void) {
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && close()
-    document.addEventListener('pointerdown', onDown)
-    return () => document.removeEventListener('pointerdown', onDown)
-  }, [ref, open, close])
-}
 
 const dateFmt = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
@@ -197,8 +188,11 @@ function FolderCard({ folder, count, onOpen, onRename, onDelete }: {
   )
 }
 
-function NotebookCard({ notebook, onOpen, onEdit, onMove, onDelete }: {
-  notebook: Notebook; onOpen: () => void; onEdit: () => void; onMove: () => void; onDelete: () => void
+function NotebookCard({ notebook, folderName, onOpen, onEdit, onMove, onDelete }: {
+  notebook: Notebook
+  /** Nas listas gerais (Meus cadernos / PDF's), mostra em qual pasta o caderno está. */
+  folderName?: string | null
+  onOpen: () => void; onEdit: () => void; onMove: () => void; onDelete: () => void
 }) {
   const [menu, setMenu] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -214,7 +208,10 @@ function NotebookCard({ notebook, onOpen, onEdit, onMove, onDelete }: {
       <div className="card-info">
         <div>
           <h3 title={notebook.title}>{notebook.title}</h3>
-          <p className="muted small">{dateFmt.format(notebook.updatedAt)}</p>
+          <p className="muted small">
+            {folderName ? <span className="card-folder"><Icon name="folder" size={13} /> {folderName} · </span> : null}
+            {dateFmt.format(notebook.updatedAt)}
+          </p>
         </div>
         <button className="icon-btn" onClick={() => setMenu((m) => !m)} aria-label="Opções do caderno" aria-expanded={menu}>
           <Icon name="more" />
@@ -261,8 +258,17 @@ function MoveForm({ notebook, folders, onSubmit, onCancel }: {
   )
 }
 
-export function LibraryPage() {
-  const { user, signOut } = useAuth()
+/** home: página inicial (pastas + cadernos soltos) · folders/notebooks/pdfs: listas do menu do perfil. */
+export type LibraryView = 'home' | 'folders' | 'notebooks' | 'pdfs'
+
+const VIEW_TITLES: Record<Exclude<LibraryView, 'home'>, string> = {
+  folders: 'Minhas pastas',
+  notebooks: 'Meus cadernos',
+  pdfs: "PDF's",
+}
+
+export function LibraryPage({ view = 'home' }: { view?: LibraryView }) {
+  const { user } = useAuth()
   const navigate = useNavigate()
   const { folderId: folderParam } = useParams()
   const folderId = folderParam ?? null
@@ -281,7 +287,14 @@ export function LibraryPage() {
   const folderIds = useMemo(() => new Set((folders ?? []).map((f) => f.id)), [folders])
   // caderno cuja pasta não existe mais (ex.: excluída em outro aparelho) aparece fora de pasta
   const folderOf = (n: Notebook) => (n.folderId && folderIds.has(n.folderId) ? n.folderId : null)
-  const notebooks = allNotebooks?.filter((n) => folderOf(n) === folderId)
+  const listView = view === 'home' ? null : view
+  const folderName = (n: Notebook) => folders?.find((f) => f.id === folderOf(n))?.name ?? null
+  const notebooks = allNotebooks?.filter((n) =>
+    listView === 'notebooks' ? n.kind === 'notebook'
+      : listView === 'pdfs' ? n.kind === 'pdf'
+        : listView === 'folders' ? false
+          : folderOf(n) === folderId,
+  )
   const counts = useMemo(() => {
     const m = new Map<string, number>()
     for (const n of allNotebooks ?? []) if (n.folderId) m.set(n.folderId, (m.get(n.folderId) ?? 0) + 1)
@@ -318,21 +331,21 @@ export function LibraryPage() {
     }
   }
 
-  const showFolders = !folderId && (folders?.length ?? 0) > 0
+  const showFolders = ((view === 'home' && !folderId) || view === 'folders') && (folders?.length ?? 0) > 0
   const empty = !loading && (notebooks?.length ?? 0) === 0 && !showFolders
 
   return (
     <div className="library">
       <header className="library-header">
         <div className="library-title">
-          {folder ? (
+          {folder || listView ? (
             <>
               <button className="icon-btn" onClick={() => navigate('/')} aria-label="Voltar para Meus cadernos">
                 <Icon name="back" />
               </button>
               <div>
-                <p className="breadcrumb">Meus cadernos</p>
-                <h1>{folder.name}</h1>
+                <p className="breadcrumb">{folder ? 'Meus cadernos' : 'Início'}</p>
+                <h1>{folder ? folder.name : VIEW_TITLES[listView!]}</h1>
               </div>
             </>
           ) : (
@@ -350,25 +363,25 @@ export function LibraryPage() {
             </button>
             {newMenu && (
               <div className="menu" role="menu">
-                {!folderId && (
+                {!folderId && (view === 'home' || view === 'folders') && (
                   <button role="menuitem" onClick={() => { setNewMenu(false); setDialog({ kind: 'newFolder' }) }}>
                     <Icon name="folder" size={18} /> Nova pasta
                   </button>
                 )}
-                <button role="menuitem" onClick={() => { setNewMenu(false); setDialog({ kind: 'new' }) }}>
-                  <Icon name="book" size={18} /> Novo caderno
-                </button>
-                <button role="menuitem" onClick={() => { setNewMenu(false); fileRef.current?.click() }}>
-                  <Icon name="file" size={18} /> Abrir novo PDF
-                </button>
+                {(view === 'home' || view === 'notebooks') && (
+                  <button role="menuitem" onClick={() => { setNewMenu(false); setDialog({ kind: 'new' }) }}>
+                    <Icon name="book" size={18} /> Novo caderno
+                  </button>
+                )}
+                {(view === 'home' || view === 'pdfs') && (
+                  <button role="menuitem" onClick={() => { setNewMenu(false); fileRef.current?.click() }}>
+                    <Icon name="file" size={18} /> Abrir novo PDF
+                  </button>
+                )}
               </div>
             )}
           </div>
-          <div className="user">
-            {user?.avatarUrl && <img src={user.avatarUrl} alt="" referrerPolicy="no-referrer" />}
-            <span className="user-name">{user?.name ?? user?.email}</span>
-            <button className="btn" onClick={() => signOut().catch((e) => setError(String(e)))}>Sair</button>
-          </div>
+          <ProfileMenu onError={setError} />
         </div>
       </header>
 
@@ -385,14 +398,28 @@ export function LibraryPage() {
       />
 
       {error && <div className="banner error" role="alert">{error}</div>}
-      <InstallHint />
 
       {loading ? (
         <p className="muted pad">Carregando…</p>
       ) : empty ? (
         <div className="empty-state">
-          <Icon name={folderId ? 'folder' : 'book'} size={40} />
-          {folderId ? (
+          <Icon name={folderId || view === 'folders' ? 'folder' : view === 'pdfs' ? 'file' : 'book'} size={40} />
+          {view === 'folders' ? (
+            <>
+              <p>Nenhuma pasta ainda.</p>
+              <p className="muted">Toque em <strong>+ Novo → Nova pasta</strong> para organizar seus cadernos (ex.: Concurso Público, TI).</p>
+            </>
+          ) : view === 'notebooks' ? (
+            <>
+              <p>Nenhum caderno ainda.</p>
+              <p className="muted">Toque em <strong>+ Novo → Novo caderno</strong>.</p>
+            </>
+          ) : view === 'pdfs' ? (
+            <>
+              <p>Nenhum PDF ainda.</p>
+              <p className="muted">Toque em <strong>+ Novo → Abrir novo PDF</strong> para anotar em um PDF.</p>
+            </>
+          ) : folderId ? (
             <>
               <p>Esta pasta está vazia.</p>
               <p className="muted">Toque em <strong>+ Novo</strong> para criar um caderno aqui, ou use <strong>Mover para pasta</strong> no menu ⋯ de um caderno.</p>
@@ -408,7 +435,7 @@ export function LibraryPage() {
         <>
           {showFolders && (
             <section aria-label="Pastas">
-              <h2 className="section-title">Pastas</h2>
+              {view === 'home' && <h2 className="section-title">Pastas</h2>}
               <div className="grid">
                 {folders!.map((f) => (
                   <FolderCard
@@ -425,12 +452,13 @@ export function LibraryPage() {
           )}
           {(notebooks?.length ?? 0) > 0 && (
             <section aria-label="Cadernos">
-              {showFolders && <h2 className="section-title">Cadernos</h2>}
+              {showFolders && view === 'home' && <h2 className="section-title">Cadernos</h2>}
               <div className="grid">
                 {notebooks!.map((nb) => (
                   <NotebookCard
                     key={nb.id}
                     notebook={nb}
+                    folderName={listView ? folderName(nb) : null}
                     onOpen={() => navigate(`/caderno/${nb.id}`)}
                     onEdit={() => setDialog({ kind: 'edit', notebook: nb })}
                     onMove={() => setDialog({ kind: 'move', notebook: nb })}

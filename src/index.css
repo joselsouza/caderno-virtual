@@ -74,9 +74,6 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-
 }
 .library-header h1 { font-size: 26px; }
 .library-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.user { display: flex; align-items: center; gap: 8px; }
-.user img { width: 32px; height: 32px; border-radius: 50%; }
-.user-name { font-size: 14px; color: var(--muted); max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .new-menu { position: relative; }
 .menu {
   position: absolute; right: 0; top: calc(100% + 6px); min-width: 210px; z-index: 20;
@@ -268,7 +265,34 @@ textarea.text-el { border-color: var(--text); }
   display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 16px; max-width: calc(100vw - 32px);
   background: var(--surface); border: 1px solid var(--text); border-radius: 14px; box-shadow: var(--shadow); font-size: 14px;
 }
-.install-hint {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 24px 8px;
-  padding: 10px 10px 10px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); font-size: 14px;
+
+/* Perfil */
+.profile { position: relative; }
+.profile-btn {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 10px 0 6px; border-radius: 22px;
+  border: 1px solid var(--border); background: var(--surface);
 }
+.profile-name { font-size: 14px; font-weight: 600; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.avatar { display: block; border-radius: 50%; object-fit: cover; flex: none; }
+.avatar.initials { display: grid; place-items: center; background: var(--text); color: #fff; font-weight: 700; }
+.profile-menu { min-width: 250px; }
+.profile-head { display: flex; align-items: center; gap: 12px; padding: 10px 12px 12px; }
+.profile-head div { display: flex; flex-direction: column; min-width: 0; }
+.profile-head strong, .profile-head span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-menu hr { border: 0; border-top: 1px solid var(--border); margin: 6px 4px; }
+.menu-link { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 8px; font-size: 15px; color: inherit; text-decoration: none; }
+.menu-link:hover { background: var(--surface-2); }
+.menu-link.active { background: var(--text); color: #fff; }
+.card-folder { display: inline-flex; align-items: center; gap: 3px; }
+
+/* Sincronização: detalhe ao tocar */
+.sync-wrap { position: relative; }
+button.sync-badge { border: 0; background: none; padding: 6px 4px; cursor: pointer; }
+.sync-pop {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: min(320px, calc(100vw - 32px));
+  display: flex; flex-direction: column; gap: 8px; padding: 14px; text-align: left;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); font-size: 14px;
+}
+.sync-pop p { color: var(--muted); }
+.sync-error { display: block; font-size: 12px; padding: 8px; border-radius: 8px; background: var(--surface-2); overflow-wrap: anywhere; white-space: pre-wrap; }
+.sync-pop .btn { align-self: flex-start; }

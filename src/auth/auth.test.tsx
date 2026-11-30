@@ -74,7 +74,13 @@ describe('login com Google', () => {
     renderApp('/', { client })
     expect(await screen.findByText('Meus cadernos')).toBeInTheDocument()
     expect(screen.getByText('Pessoa Teste')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Sair' }))
+    // foto/nome abrem o submenu com e-mail, as listas e o Sair
+    await userEvent.click(screen.getByRole('button', { name: 'Menu de Pessoa Teste' }))
+    expect(screen.getByText('pessoa@exemplo.com')).toBeInTheDocument()
+    for (const item of ['Início', 'Minhas pastas', 'Meus cadernos', "PDF's"]) {
+      expect(screen.getByRole('menuitem', { name: item })).toBeInTheDocument()
+    }
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Sair' }))
     expect(auth.signOut).toHaveBeenCalled()
     expect(await screen.findByRole('button', { name: /entrar com google/i })).toBeInTheDocument()
   })
@@ -174,5 +180,56 @@ describe('pastas (modo local de desenvolvimento)', () => {
     expect(await screen.findByRole('heading', { level: 3, name: 'Direito' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 3, name: 'Português' })).toBeInTheDocument()
     expect(screen.queryByText('Pastas')).not.toBeInTheDocument()
+  })
+})
+
+describe('menu do perfil: Minhas pastas | Meus cadernos | PDF\'s', () => {
+  it('cada lista mostra só o seu tipo, e a página inicial continua igual', async () => {
+    const u = userEvent.setup()
+    // dados prontos: 1 pasta com 1 caderno, 1 caderno solto e 1 PDF
+    const { createFolder, createNotebook, createPdfNotebook } = await import('../db/repo')
+    const ti = await createFolder('local', 'TI')
+    await createNotebook('local', { title: 'Redes', paper: 'grid', folderId: ti.id })
+    await createNotebook('local', { title: 'Rascunhos', paper: 'plain' })
+    await createPdfNotebook('local', { title: 'Edital', fileName: 'e.pdf', data: new ArrayBuffer(4), pageSizes: [{ width: 1, height: 1 }] })
+    localStorage.setItem('caderno.localMode', '1')
+    renderApp('/', { client: null, localModeAllowed: true })
+
+    // página inicial: pasta + itens soltos (Redes fica dentro da pasta)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Meus cadernos' })).toBeInTheDocument()
+    expect(await screen.findByText('Pastas')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 3, name: 'Rascunhos' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 3, name: 'Edital' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 3, name: 'Redes' })).not.toBeInTheDocument()
+
+    const go = async (item: string) => {
+      await u.click(screen.getByRole('button', { name: /^Menu de/ }))
+      await u.click(screen.getByRole('menuitem', { name: item }))
+    }
+
+    await go('Minhas pastas')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Minhas pastas' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 3, name: 'TI' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 3, name: 'Rascunhos' })).not.toBeInTheDocument()
+
+    await go('Meus cadernos')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Meus cadernos' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 3, name: 'Redes' })).toBeInTheDocument()
+    expect(screen.getByText(/TI ·/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 3, name: 'Rascunhos' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 3, name: 'Edital' })).not.toBeInTheDocument()
+
+    await go("PDF's")
+    expect(await screen.findByRole('heading', { level: 1, name: "PDF's" })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 3, name: 'Edital' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 3, name: 'Rascunhos' })).not.toBeInTheDocument()
+
+    // + Novo mostra só o que faz sentido na lista de PDFs
+    await u.click(screen.getByRole('button', { name: /novo/i }))
+    expect(screen.getByRole('menuitem', { name: /abrir novo pdf/i })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: /nova pasta/i })).not.toBeInTheDocument()
+
+    await u.click(screen.getByRole('button', { name: 'Voltar para Meus cadernos' }))
+    expect(await screen.findByText('Pastas')).toBeInTheDocument()
   })
 })
