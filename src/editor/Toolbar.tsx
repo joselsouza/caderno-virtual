@@ -101,7 +101,7 @@ export function Toolbar({ title, onBack }: { title: string; onBack: () => void }
           </>
         )}
         {tool === 'eraser' && <span className="hint">Passe a caneta sobre um traço ou texto para apagar.</span>}
-        {tool === 'select' && <span className="hint">Circule com a caneta para selecionar. Arraste a caixa para mover e as bolinhas dos cantos para redimensionar.</span>}
+        {tool === 'select' && <span className="hint">Arraste na diagonal para selecionar com um retângulo. Arraste a caixa para mover e as bolinhas dos cantos para redimensionar.</span>}
         <span className="toolbar-sync"><SyncBadge /></span>
       </div>
     </header>

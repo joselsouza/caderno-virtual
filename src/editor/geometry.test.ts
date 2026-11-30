@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { PageElement, StrokeData, TextData } from '../db/types'
 import {
-  anchorFor, cornerAt, distanceToSegment, hitTestStroke, resizeFactor, resizeTextWidth, scaleElement, isElementInLasso, pointInPolygon, strokeBounds, textBounds,
+  anchorFor, cornerAt, distanceToSegment, isElementInRect, rectFromPoints, hitTestStroke, resizeFactor, resizeTextWidth, scaleElement, isElementInLasso, pointInPolygon, strokeBounds, textBounds,
   topElementAt, translateElement, unionRects, withFontSize, type Vec,
 } from './geometry'
 
@@ -78,6 +78,18 @@ describe('geometria', () => {
     expect((withFontSize(el(text({ fontSize: 18 })), 2).data as TextData).fontSize).toBe(20)
     expect((withFontSize(el(text({ fontSize: 9 })), -4).data as TextData).fontSize).toBe(8)
     expect((withFontSize(el(text({ fontSize: 95 })), 4).data as TextData).fontSize).toBe(96)
+  })
+})
+
+describe('seleção retangular', () => {
+  it('monta o retângulo em qualquer direção do arraste', () => {
+    expect(rectFromPoints([100, 200], [40, 50])).toEqual({ x: 40, y: 50, width: 60, height: 150 })
+  })
+  it('seleciona traços e textos dentro do retângulo', () => {
+    const r = rectFromPoints([0, 0], [100, 100])
+    expect(isElementInRect(el(stroke([[10, 10], [50, 50], [90, 90]])), r)).toBe(true)
+    expect(isElementInRect(el(stroke([[10, 10], [150, 150], [200, 200]])), r)).toBe(false)
+    expect(isElementInRect(el(text({ x: 10, y: 10, width: 60 })), r)).toBe(true)
   })
 })
 

@@ -6,7 +6,7 @@ import { renderScale, sizeCanvas } from './canvasSize'
 import { useDoc } from './docStore'
 import { DEFAULT_FONT_SIZE, useEditor } from './editorStore'
 import {
-  CORNERS, anchorFor, cornerAt, elementBounds, hitTestElement, isElementInLasso, rectContains, resizeFactor,
+  CORNERS, anchorFor, cornerAt, elementBounds, hitTestElement, isElementInRect, rectContains, rectFromPoints, resizeFactor,
   resizeTextWidth, scaleElement, topElementAt, translateElement, unionRects, withFontSize,
   type Corner, type Rect, type Vec,
 } from './geometry'
@@ -18,7 +18,7 @@ import { useInView } from './useInView'
 type Gesture =
   | { kind: 'draw'; pointerId: number; data: StrokeData }
   | { kind: 'erase'; pointerId: number; removed: Map<string, PageElement> }
-  | { kind: 'lasso'; pointerId: number; points: Vec[] }
+  | { kind: 'marquee'; pointerId: number; start: Vec; end: Vec }
   | { kind: 'move'; pointerId: number; startX: number; startY: number; result: PageElement[] | null }
   | { kind: 'resize'; pointerId: number; bounds: Rect; corner: Corner; textOnly: boolean; result: PageElement[] | null }
 
@@ -135,10 +135,10 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
     const g = gesture.current
     if (!g) return
     if (g.kind === 'draw') drawStroke(ctx, g.data, false)
-    if (g.kind === 'lasso' && g.points.length > 1) {
+    if (g.kind === 'marquee') {
+      const r = rectFromPoints(g.start, g.end)
       ctx.beginPath()
-      g.points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
-      ctx.closePath()
+      ctx.rect(r.x, r.y, r.width, r.height)
       ctx.fillStyle = 'rgba(0, 0, 0, 0.04)'
       ctx.fill()
       ctx.setLineDash([5 / zoom, 4 / zoom])
@@ -214,7 +214,7 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
         gesture.current = { kind: 'move', pointerId: e.pointerId, startX: x, startY: y, result: null }
       } else {
         if (useEditor.getState().selection) setSelection(null)
-        gesture.current = { kind: 'lasso', pointerId: e.pointerId, points: [[x, y]] }
+        gesture.current = { kind: 'marquee', pointerId: e.pointerId, start: [x, y], end: [x, y] }
       }
     }
     e.preventDefault()
@@ -235,8 +235,8 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
         g.data.points.push(pt)
       } else if (g.kind === 'erase') {
         eraseAt(g, pt[0], pt[1])
-      } else if (g.kind === 'lasso') {
-        g.points.push([pt[0], pt[1]])
+      } else if (g.kind === 'marquee') {
+        g.end = [pt[0], pt[1]]
       } else if (g.kind === 'move') {
         const dx = pt[0] - g.startX
         const dy = pt[1] - g.startY
@@ -267,14 +267,14 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
       if (g.removed.size) commit([...g.removed.values()].map((el) => ({ before: el, after: null })))
       setHidden(NO_IDS)
       clearLive()
-    } else if (g.kind === 'lasso') {
+    } else if (g.kind === 'marquee') {
       clearLive()
-      const xs = g.points.map((p) => p[0])
-      const ys = g.points.map((p) => p[1])
-      const tiny = Math.max(...xs) - Math.min(...xs) < 4 && Math.max(...ys) - Math.min(...ys) < 4
+      const r = rectFromPoints(g.start, g.end)
+      // toque rápido (sem arrastar) seleciona o item embaixo da caneta
+      const tiny = r.width < 4 && r.height < 4
       const ids = tiny
-        ? [topElementAt(elements, g.points[0][0], g.points[0][1], 6 / zoom)?.id].filter((id): id is string => !!id)
-        : elements.filter((el) => isElementInLasso(el, g.points)).map((el) => el.id)
+        ? [topElementAt(elements, g.start[0], g.start[1], 6 / zoom)?.id].filter((id): id is string => !!id)
+        : elements.filter((el) => isElementInRect(el, r)).map((el) => el.id)
       setSelection(ids.length ? { pageId: page.id, ids } : null)
     } else {
       const result = g.result

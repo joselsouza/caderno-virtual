@@ -191,3 +191,17 @@ export function resizeTextWidth(el: PageElement, bounds: Rect, corner: Corner, x
   const nx = cx < ax ? ax - (ax - el.data.x - el.data.width) * ratio - width : ax + (el.data.x - ax) * ratio
   return { ...el, data: { ...el.data, x: nx, width } }
 }
+
+/** Retângulo normalizado entre dois pontos (o arraste pode ir em qualquer direção). */
+export function rectFromPoints([x1, y1]: Vec, [x2, y2]: Vec): Rect {
+  return { x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1) }
+}
+
+export function rectToPolygon(r: Rect): Vec[] {
+  return [[r.x, r.y], [r.x + r.width, r.y], [r.x + r.width, r.y + r.height], [r.x, r.y + r.height]]
+}
+
+/** Seleção retangular: traço com metade ou mais dos pontos dentro; texto pelo centro. */
+export function isElementInRect(el: PageElement, r: Rect): boolean {
+  return isElementInLasso(el, rectToPolygon(r))
+}
