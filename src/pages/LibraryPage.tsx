@@ -158,8 +158,17 @@ function FolderArt() {
   )
 }
 
+/** "2 cadernos · 1 documento" — PDFs contam como documentos, não como cadernos. */
+function folderCountLabel({ notebooks, docs }: { notebooks: number; docs: number }): string {
+  // espaço inquebrável: a linha só quebra no "·", nunca no meio de "1 documento"
+  const nb = notebooks === 1 ? '1\u00a0caderno' : `${notebooks}\u00a0cadernos`
+  if (!docs) return nb
+  const dc = docs === 1 ? '1\u00a0documento' : `${docs}\u00a0documentos`
+  return notebooks ? `${nb} · ${dc}` : dc
+}
+
 function FolderCard({ folder, count, onOpen, onRename, onDelete }: {
-  folder: Folder; count: number; onOpen: () => void; onRename: () => void; onDelete: () => void
+  folder: Folder; count: { notebooks: number; docs: number }; onOpen: () => void; onRename: () => void; onDelete: () => void
 }) {
   const [menu, setMenu] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -172,7 +181,7 @@ function FolderCard({ folder, count, onOpen, onRename, onDelete }: {
       <div className="card-info">
         <div>
           <h3 title={folder.name}>{folder.name}</h3>
-          <p className="muted small">{count === 1 ? '1 caderno' : `${count} cadernos`}</p>
+          <p className="muted small">{folderCountLabel(count)}</p>
         </div>
         <button className="icon-btn" onClick={() => setMenu((m) => !m)} aria-label="Opções da pasta" aria-expanded={menu}>
           <Icon name="more" />
@@ -295,9 +304,16 @@ export function LibraryPage({ view = 'home' }: { view?: LibraryView }) {
         : listView === 'folders' ? false
           : folderOf(n) === folderId,
   )
+  /** Por pasta: quantos cadernos e quantos documentos (PDFs). */
   const counts = useMemo(() => {
-    const m = new Map<string, number>()
-    for (const n of allNotebooks ?? []) if (n.folderId) m.set(n.folderId, (m.get(n.folderId) ?? 0) + 1)
+    const m = new Map<string, { notebooks: number; docs: number }>()
+    for (const n of allNotebooks ?? []) {
+      if (!n.folderId) continue
+      const c = m.get(n.folderId) ?? { notebooks: 0, docs: 0 }
+      if (n.kind === 'pdf') c.docs++
+      else c.notebooks++
+      m.set(n.folderId, c)
+    }
     return m
   }, [allNotebooks])
   const loading = folders === undefined || allNotebooks === undefined
@@ -333,6 +349,15 @@ export function LibraryPage({ view = 'home' }: { view?: LibraryView }) {
 
   const showFolders = ((view === 'home' && !folderId) || view === 'folders') && (folders?.length ?? 0) > 0
   const empty = !loading && (notebooks?.length ?? 0) === 0 && !showFolders
+  // No painel principal e nas pastas, PDFs ficam em "Documentos", separados dos cadernos.
+  const sections = listView
+    ? [{ title: VIEW_TITLES[listView], items: notebooks ?? [] }].filter((s) => s.items.length)
+    : [
+        { title: 'Cadernos', items: (notebooks ?? []).filter((n) => n.kind === 'notebook') },
+        { title: 'Documentos', items: (notebooks ?? []).filter((n) => n.kind === 'pdf') },
+      ].filter((s) => s.items.length)
+  // títulos só quando há mais de um grupo na tela
+  const showTitles = !listView && sections.length + (showFolders ? 1 : 0) > 1
 
   return (
     <div className="library">
@@ -435,13 +460,13 @@ export function LibraryPage({ view = 'home' }: { view?: LibraryView }) {
         <>
           {showFolders && (
             <section aria-label="Pastas">
-              {view === 'home' && <h2 className="section-title">Pastas</h2>}
+              {view === 'home' && sections.length > 0 && <h2 className="section-title">Pastas</h2>}
               <div className="grid">
                 {folders!.map((f) => (
                   <FolderCard
                     key={f.id}
                     folder={f}
-                    count={counts.get(f.id) ?? 0}
+                    count={counts.get(f.id) ?? { notebooks: 0, docs: 0 }}
                     onOpen={() => navigate(`/pasta/${f.id}`)}
                     onRename={() => setDialog({ kind: 'renameFolder', folder: f })}
                     onDelete={() => setDialog({ kind: 'deleteFolder', folder: f })}
@@ -450,11 +475,11 @@ export function LibraryPage({ view = 'home' }: { view?: LibraryView }) {
               </div>
             </section>
           )}
-          {(notebooks?.length ?? 0) > 0 && (
-            <section aria-label="Cadernos">
-              {showFolders && view === 'home' && <h2 className="section-title">Cadernos</h2>}
+          {sections.map((sec) => (
+            <section key={sec.title} aria-label={sec.title}>
+              {showTitles && <h2 className="section-title">{sec.title}</h2>}
               <div className="grid">
-                {notebooks!.map((nb) => (
+                {sec.items.map((nb) => (
                   <NotebookCard
                     key={nb.id}
                     notebook={nb}
@@ -467,7 +492,7 @@ export function LibraryPage({ view = 'home' }: { view?: LibraryView }) {
                 ))}
               </div>
             </section>
-          )}
+          ))}
         </>
       )}
 

@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
@@ -192,6 +192,7 @@ describe('menu do perfil: Minhas pastas | Meus cadernos | PDF\'s', () => {
     await createNotebook('local', { title: 'Redes', paper: 'grid', folderId: ti.id })
     await createNotebook('local', { title: 'Rascunhos', paper: 'plain' })
     await createPdfNotebook('local', { title: 'Edital', fileName: 'e.pdf', data: new ArrayBuffer(4), pageSizes: [{ width: 1, height: 1 }] })
+    await createPdfNotebook('local', { title: 'Prova 2023', fileName: 'p.pdf', data: new ArrayBuffer(4), pageSizes: [{ width: 1, height: 1 }], folderId: ti.id })
     localStorage.setItem('caderno.localMode', '1')
     renderApp('/', { client: null, localModeAllowed: true })
 
@@ -201,6 +202,15 @@ describe('menu do perfil: Minhas pastas | Meus cadernos | PDF\'s', () => {
     expect(screen.getByRole('heading', { level: 3, name: 'Rascunhos' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 3, name: 'Edital' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 3, name: 'Redes' })).not.toBeInTheDocument()
+    // PDFs não ficam entre os cadernos: vão para "Documentos"
+    const cadernos = screen.getByRole('region', { name: 'Cadernos' })
+    const documentos = screen.getByRole('region', { name: 'Documentos' })
+    expect(within(cadernos).getByRole('heading', { level: 3, name: 'Rascunhos' })).toBeInTheDocument()
+    expect(within(cadernos).queryByRole('heading', { level: 3, name: 'Edital' })).not.toBeInTheDocument()
+    expect(within(documentos).getByRole('heading', { level: 3, name: 'Edital' })).toBeInTheDocument()
+    expect(screen.getByText('Documentos')).toBeInTheDocument()
+    // a pasta conta cadernos e documentos separados
+    expect(screen.getByText('1 caderno · 1 documento')).toBeInTheDocument()
 
     const go = async (item: string) => {
       await u.click(screen.getByRole('button', { name: /^Menu de/ }))
@@ -222,6 +232,7 @@ describe('menu do perfil: Minhas pastas | Meus cadernos | PDF\'s', () => {
     await go("PDF's")
     expect(await screen.findByRole('heading', { level: 1, name: "PDF's" })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 3, name: 'Edital' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 3, name: 'Prova 2023' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 3, name: 'Rascunhos' })).not.toBeInTheDocument()
 
     // + Novo mostra só o que faz sentido na lista de PDFs
