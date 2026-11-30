@@ -1,0 +1,10 @@
+// Cloudflare Workers (static assets): publica o build em dist/.
+// "single-page-application": /pasta/... e /caderno/... abrem o app em vez de 404.
+{
+  "name": "meucaderno",
+  "compatibility_date": "2026-11-27",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}

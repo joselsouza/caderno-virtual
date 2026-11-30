@@ -110,18 +110,21 @@ Reinicie o `npm run dev`, abra `http://localhost:5180` e clique em **Entrar com 
 A caneta desenha, um dedo rola e dois dedos dão zoom. O botão de mão na barra liga o modo
 "desenhar com o dedo".
 
-## Publicar (Cloudflare Pages)
+## Publicar (Cloudflare Workers)
 
-1. Cloudflare → **Workers & Pages → Create → Pages → Connect to Git** → repositório `caderno-virtual`, branch `main`.
-2. Build: preset **React (Vite)** · comando `npm run build` · pasta de saída `dist`.
-   O Node 22 vem do arquivo `.node-version`.
-3. **Variables and secrets** (Production e Preview): `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`.
-4. Depois do primeiro deploy, adicione o endereço `https://SEU-PROJETO.pages.dev`:
-   - Supabase → Authentication → URL Configuration: **Site URL** e `https://SEU-PROJETO.pages.dev/**` em **Redirect URLs**;
-   - Google Cloud → cliente OAuth → **Origens JavaScript autorizadas**.
+O app é publicado no Worker **`meucaderno`** (arquivos estáticos de `dist/`, configurado em `wrangler.jsonc`),
+ligado a este repositório: cada push no `main` dispara um build.
 
-`public/_headers` deixa o `sw.js` sem cache (para as atualizações do PWA chegarem) e os arquivos de `/assets` em cache longo.
-As rotas do app (`/pasta/…`, `/caderno/…`) funcionam sem configuração: o Pages serve o `index.html` quando não há `404.html`.
+- **Variáveis:** `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` em **Settings → Build → Variables and secrets**.
+  Elas são usadas *durante o build* (o Vite grava os valores no JavaScript); as variáveis da seção
+  "Variables and Secrets" do topo só existem com o site no ar e **não** chegam ao build.
+  Sem elas, o build para com a mensagem `[caderno] Faltam variáveis no BUILD`.
+- **Publicar daqui:** `npm run build && wrangler deploy` (usa o `.env.local`).
+- **Endereço:** cadastre a URL publicada no Supabase (Site URL e `https://…/**` em Redirect URLs) e no
+  Google Cloud (Origens JavaScript autorizadas).
+
+`public/_headers` deixa o `sw.js` sem cache (para as atualizações do PWA chegarem) e `/assets` em cache longo;
+`not_found_handling: "single-page-application"` faz `/pasta/…` e `/caderno/…` abrirem o app.
 
 ## Como funciona
 
