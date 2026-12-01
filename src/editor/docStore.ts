@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { addPage, getNotebook, listElements, listPages, saveElements, touchNotebook } from '../db/repo'
+import { addPage, deletePage, getNotebook, listElements, listPages, saveElements, touchNotebook } from '../db/repo'
 import type { ElementData, Notebook, Page, PageElement } from '../db/types'
 import { newId } from '../lib/id'
 
@@ -21,6 +21,7 @@ interface DocState {
   undo: () => void
   redo: () => void
   addPage: () => Promise<void>
+  deletePage: (pageId: string) => Promise<void>
   makeElement: (page: Page, data: ElementData) => PageElement
 }
 
@@ -118,6 +119,24 @@ export const useDoc = create<DocState>((set, get) => {
       if (!nb) return
       const page = await addPage(nb)
       set((s) => ({ pages: [...s.pages, page] }))
+    },
+
+    async deletePage(pageId) {
+      await deletePage(pageId)
+      // Tira do histórico o que era dessa página, para o desfazer não ressuscitar traços numa página apagada
+      const touches = (c: Change) => (c.before ?? c.after)!.pageId === pageId
+      const prune = (stack: Change[][]) =>
+        stack.map((batch) => batch.filter((c) => !touches(c))).filter((batch) => batch.length > 0)
+      set((s) => {
+        const elements = { ...s.elements }
+        delete elements[pageId]
+        return {
+          pages: s.pages.filter((p) => p.id !== pageId),
+          elements,
+          undoStack: prune(s.undoStack),
+          redoStack: prune(s.redoStack),
+        }
+      })
     },
 
     makeElement(page, data) {

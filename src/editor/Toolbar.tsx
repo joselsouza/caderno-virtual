@@ -47,7 +47,9 @@ function Sizes({ sizes, value, onChange, scale }: { sizes: number[]; value: numb
   )
 }
 
-export function Toolbar({ title, onBack, onExport, exporting }: {
+export function Toolbar({ title, onBack, onExport, exporting, pagesOpen, onTogglePages }: {
+  pagesOpen: boolean
+  onTogglePages: () => void
   title: string
   onBack: () => void
   onExport: () => void
@@ -63,6 +65,8 @@ export function Toolbar({ title, onBack, onExport, exporting }: {
     <header className="toolbar">
       <div className="toolbar-row">
         <button className="icon-btn" onClick={onBack} aria-label="Voltar aos cadernos"><Icon name="back" /></button>
+        <button className={`icon-btn${pagesOpen ? ' active' : ''}`} aria-pressed={pagesOpen} onClick={onTogglePages}
+          aria-label="Páginas" title="Páginas"><Icon name="pages" /></button>
         <h1 className="toolbar-title" title={title}>{title}</h1>
 
         <div className="group tools" role="toolbar" aria-label="Ferramentas">

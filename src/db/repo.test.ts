@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from './db'
 import {
   A4, addPage, createFolder, createNotebook, deleteFolder, getFolder, listFolders, moveNotebook, renameFolder,
-  createNotebook as _create, createPdfNotebook, deleteNotebook, getNotebook, listElements,
+  createNotebook as _create, createPdfNotebook, deleteNotebook, deletePage, getNotebook, listElements,
   listNotebooks, listPages, saveElements, updateNotebook,
 } from './repo'
 import type { PageElement } from './types'
@@ -101,6 +101,29 @@ describe('repositório local', () => {
     expect(await getNotebook(nb.id)).toBeUndefined()
     expect((await db.pages.get(page.id))?.deleted).toBe(1)
     expect((await db.elements.get('e1'))?.deleted).toBe(1)
+  })
+})
+
+describe('exclusão de página', () => {
+  it('apaga só a página escolhida e o que foi escrito nela; as outras mantêm a ordem', async () => {
+    const nb = await createNotebook('u1', { title: 'A', paper: 'plain' })
+    await addPage(nb)
+    await addPage(nb)
+    const [p1, p2, p3] = await listPages(nb.id)
+    await saveElements([element(p1.id, nb.id, 'e1'), element(p2.id, nb.id, 'e2')], [])
+    await deletePage(p2.id)
+    expect((await listPages(nb.id)).map((p) => p.id)).toEqual([p1.id, p3.id])
+    expect((await db.pages.get(p2.id))).toMatchObject({ deleted: 1, dirty: 1 })
+    expect((await listElements(nb.id)).map((e) => e.id)).toEqual(['e1'])
+    expect((await db.elements.get('e2'))).toMatchObject({ deleted: 1, dirty: 1 })
+  })
+
+  it('permite excluir a última página que sobrou', async () => {
+    const nb = await createNotebook('u1', { title: 'A', paper: 'plain' })
+    const [page] = await listPages(nb.id)
+    await deletePage(page.id)
+    expect(await listPages(nb.id)).toHaveLength(0)
+    expect(await getNotebook(nb.id)).toBeDefined()
   })
 })
 

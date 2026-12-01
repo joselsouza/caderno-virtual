@@ -1,17 +1,36 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/context'
+import { Modal } from '../components/Modal'
 import { getPdfData } from '../db/repo'
 import { useDoc } from '../editor/docStore'
 import { clampZoom, useEditor } from '../editor/editorStore'
 import { PageView } from '../editor/PageView'
+import { PagesPanel } from '../editor/PagesPanel'
 import { Toolbar } from '../editor/Toolbar'
 import { supabase } from '../lib/supabase'
+import type { Page } from '../db/types'
 import type { PdfDoc } from '../pdf/pdf'
 import { downloadPdf } from '../sync/sync'
 
 const isStylus = (e: TouchEvent) =>
   Array.from(e.touches).some((t) => (t as Touch & { touchType?: string }).touchType === 'stylus')
+
+const PANEL_KEY = 'meucaderno:pages-panel'
+function readPanelPref(): boolean {
+  try {
+    return localStorage.getItem(PANEL_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+function writePanelPref(open: boolean) {
+  try {
+    localStorage.setItem(PANEL_KEY, open ? '1' : '0')
+  } catch {
+    /* sem armazenamento: só não lembra a escolha */
+  }
+}
 
 const touchDistance = (e: TouchEvent) =>
   Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY)
@@ -40,6 +59,77 @@ export function NotebookPage() {
   const scrollRef = useRef<HTMLDivElement>(null)
   const pagesRef = useRef<HTMLDivElement>(null)
   const fitted = useRef<string | null>(null)
+  const [panelOpen, setPanelOpen] = useState(readPanelPref)
+  const [currentPage, setCurrentPage] = useState(0)
+  const [toDelete, setToDelete] = useState<{ page: Page; index: number } | null>(null)
+  const [deleting, setDeleting] = useState(false)
+
+  function togglePanel() {
+    setPanelOpen((open) => {
+      writePanelPref(!open)
+      return !open
+    })
+  }
+
+  // Descobre qual página está visível (a que ocupa o terço de cima da tela)
+  const updateCurrent = useCallback(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const line = el.getBoundingClientRect().top + el.clientHeight / 3
+    const nodes = el.querySelectorAll<HTMLElement>('.page')
+    let idx = 0
+    nodes.forEach((node, i) => {
+      if (node.getBoundingClientRect().top <= line) idx = i
+    })
+    setCurrentPage(idx)
+  }, [])
+
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    let frame = 0
+    const onScroll = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(updateCurrent)
+    }
+    el.addEventListener('scroll', onScroll, { passive: true })
+    updateCurrent()
+    return () => {
+      el.removeEventListener('scroll', onScroll)
+      cancelAnimationFrame(frame)
+    }
+  }, [status, pages.length, zoom, updateCurrent])
+
+  function goToPage(index: number) {
+    const el = scrollRef.current
+    const node = el?.querySelectorAll<HTMLElement>('.page')[index]
+    if (!el || !node) return
+    const top = node.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - 16
+    el.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
+    setCurrentPage(index)
+    // Em tela estreita o painel cobre a folha: fecha depois de escolher
+    if (window.matchMedia('(max-width: 700px)').matches) setPanelOpen(false)
+  }
+
+  async function confirmDelete() {
+    if (!toDelete) return
+    setDeleting(true)
+    try {
+      const sel = useEditor.getState().selection
+      if (sel?.pageId === toDelete.page.id) useEditor.getState().setSelection(null)
+      await useDoc.getState().deletePage(toDelete.page.id)
+      setToDelete(null)
+    } catch (e) {
+      console.error('Não foi possível excluir a página:', e)
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  async function addPageAndGo() {
+    await useDoc.getState().addPage()
+    requestAnimationFrame(() => goToPage(useDoc.getState().pages.length - 1))
+  }
 
   useEffect(() => {
     useDoc.getState().load(id)
@@ -188,18 +278,37 @@ export function NotebookPage() {
 
   return (
     <div className="editor">
-      <Toolbar title={notebook?.title ?? ''} onBack={() => navigate(notebook?.folderId ? `/pasta/${notebook.folderId}` : '/')} onExport={handleExport} exporting={exporting} />
+      <Toolbar title={notebook?.title ?? ''} onBack={() => navigate(notebook?.folderId ? `/pasta/${notebook.folderId}` : '/')} onExport={handleExport} exporting={exporting}
+        pagesOpen={panelOpen} onTogglePages={togglePanel} />
+      <div className="editor-body">
+      {panelOpen && status === 'ready' && (
+        <PagesPanel pages={pages} current={currentPage} onGo={goToPage}
+          onDelete={(page, index) => setToDelete({ page, index })}
+          onAdd={notebook?.kind === 'notebook' ? addPageAndGo : undefined}
+          onClose={togglePanel} />
+      )}
       <div ref={scrollRef} className="pages-scroll" style={{ touchAction: fingerDraws ? 'none' : 'pan-x pan-y' }}>
         <div ref={pagesRef} className="pages">
           {status !== 'ready' && <p className="muted">Abrindo…</p>}
           {pages.map((page, i) => (
             <PageView key={page.id} page={page} zoom={zoom} pdf={pdf} pageNumber={i + 1} />
           ))}
+          {status === 'ready' && pages.length === 0 && <p className="muted">Este caderno não tem páginas.</p>}
           {status === 'ready' && notebook?.kind === 'notebook' && (
             <button className="add-page" onClick={() => useDoc.getState().addPage()}>+ Nova página</button>
           )}
         </div>
       </div>
+      </div>
+      {toDelete && (
+        <Modal title={`Excluir a página ${toDelete.index + 1}?`} onClose={() => !deleting && setToDelete(null)}>
+          <p className="muted">Tudo o que foi escrito nesta página será apagado. Essa ação não pode ser desfeita.</p>
+          <div className="modal-actions">
+            <button className="btn" onClick={() => setToDelete(null)} disabled={deleting}>Cancelar</button>
+            <button className="btn danger" onClick={confirmDelete} disabled={deleting}>{deleting ? 'Excluindo…' : 'Excluir página'}</button>
+          </div>
+        </Modal>
+      )}
     </div>
   )
 }

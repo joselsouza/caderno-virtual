@@ -61,3 +61,25 @@ describe('documento (desfazer/refazer)', () => {
     expect(useDoc.getState().status).toBe('missing')
   })
 })
+
+describe('exclusão de página no editor', () => {
+  it('remove a página e limpa o histórico dela', async () => {
+    const nb = await createNotebook('u1', { title: 'A', paper: 'plain' })
+    await useDoc.getState().load(nb.id)
+    await useDoc.getState().addPage()
+    const doc = () => useDoc.getState()
+    const [p1, p2] = doc().pages
+    doc().commit([{ before: null, after: doc().makeElement(p1, line) }])
+    doc().commit([{ before: null, after: doc().makeElement(p2, line) }])
+    await flush()
+
+    await doc().deletePage(p2.id)
+    expect(doc().pages.map((p) => p.id)).toEqual([p1.id])
+    expect(doc().elements[p2.id]).toBeUndefined()
+    expect(doc().undoStack).toHaveLength(1)
+
+    doc().undo()
+    await flush()
+    expect(await listElements(nb.id)).toHaveLength(0)
+  })
+})

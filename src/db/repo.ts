@@ -207,6 +207,19 @@ export async function addPage(notebook: Notebook): Promise<Page> {
   return page
 }
 
+/** Exclui a página (lógica) e tudo o que foi escrito nela. As outras páginas mantêm a ordem. */
+export async function deletePage(pageId: string): Promise<void> {
+  const t = now()
+  const tombstone = { deleted: 1 as const, dirty: 1 as const, updatedAt: t }
+  await db.transaction('rw', db.notebooks, db.pages, db.elements, async () => {
+    const page = await db.pages.get(pageId)
+    if (!page) throw new Error('Página não encontrada.')
+    await db.pages.update(pageId, tombstone)
+    await db.elements.where('pageId').equals(pageId).modify(tombstone)
+    await db.notebooks.update(page.notebookId, { updatedAt: t, dirty: 1 })
+  })
+}
+
 export async function listElements(notebookId: string): Promise<PageElement[]> {
   const rows = await db.elements.where('notebookId').equals(notebookId).toArray()
   return rows.filter((e) => !e.deleted).sort((a, b) => a.z - b.z)

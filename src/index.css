@@ -156,7 +156,34 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-
 .size.active { background: var(--accent-soft); }
 .hint { font-size: 14px; color: var(--muted); }
 
-.pages-scroll { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; background: #e4e4e4; }
+.editor-body { flex: 1; min-height: 0; display: flex; position: relative; }
+.pages-panel {
+  width: 200px; flex-shrink: 0; display: flex; flex-direction: column; background: var(--surface);
+  border-right: 1px solid var(--border); padding-bottom: env(safe-area-inset-bottom); z-index: 5;
+}
+.pages-panel-head { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--surface-2); }
+.pages-panel-close { margin-left: auto; }
+.pages-panel-list { list-style: none; margin: 0; padding: 8px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.pages-panel-list li { display: flex; align-items: center; border-radius: 10px; }
+.pages-panel-list li.active { background: var(--accent-soft); }
+.pages-panel-go { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 6px 8px; text-align: left; }
+.pages-panel-thumb { width: 34px; flex-shrink: 0; background: var(--paper); border: 1px solid var(--border); border-radius: 3px; }
+.pages-panel-list li.active .pages-panel-thumb { border-color: var(--accent); }
+.pages-panel-thumb.grid {
+  background-image:
+    linear-gradient(rgba(92, 122, 160, 0.35) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(92, 122, 160, 0.35) 1px, transparent 1px);
+  background-size: 4px 4px;
+}
+.pages-panel-label { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pages-panel-list li.active .pages-panel-label { font-weight: 600; }
+.pages-panel-del { color: var(--muted); }
+.pages-panel-del:hover { color: var(--text); }
+.pages-panel-add { margin: 8px; justify-content: center; }
+@media (max-width: 700px) {
+  .pages-panel { position: absolute; top: 0; bottom: 0; left: 0; width: min(240px, 80vw); box-shadow: var(--shadow); }
+}
+.pages-scroll { flex: 1; min-width: 0; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; background: #e4e4e4; }
 .pages { display: flex; flex-direction: column; align-items: center; gap: 24px; padding: 24px 16px 80px; width: max-content; min-width: 100%; }
 .page { position: relative; background: var(--paper); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 8px 24px rgba(0, 0, 0, 0.08); flex-shrink: 0; }
 .layer { position: absolute; inset: 0; display: block; }
