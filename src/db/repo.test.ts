@@ -141,3 +141,20 @@ describe('pastas', () => {
     expect(await getNotebook(nb.id)).toMatchObject({ folderId: null, deleted: 0, dirty: 1 })
   })
 })
+
+describe('importar caderno (de um PDF)', () => {
+  it('vira caderno com capa; cada página do PDF é uma página; aceita página nova no fim', async () => {
+    const nb = await createPdfNotebook('u1', {
+      title: '', fileName: 'Caderno GoodNotes.pdf', data: new TextEncoder().encode('%PDF-1.7').buffer as ArrayBuffer,
+      pageSizes: [{ width: 595, height: 842 }, { width: 595, height: 842 }], kind: 'notebook', cover: '#2f5d50',
+    })
+    expect(nb).toMatchObject({ kind: 'notebook', title: 'Caderno GoodNotes', cover: '#2f5d50' })
+    expect(nb.pdfId).toBeTruthy()
+    expect((await listPages(nb.id)).map((p) => p.pdfPageIndex)).toEqual([0, 1])
+    await addPage(nb)
+    const pages = await listPages(nb.id)
+    expect(pages.map((p) => [p.index, p.pdfPageIndex])).toEqual([[0, 0], [1, 1], [2, null]])
+    // aparece entre os cadernos, não entre os PDFs
+    expect((await listNotebooks('u1')).find((n) => n.id === nb.id)?.kind).toBe('notebook')
+  })
+})

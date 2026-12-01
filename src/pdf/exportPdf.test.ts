@@ -176,6 +176,28 @@ describe('exportar PDF', () => {
     for (const i of r.imagesUsed) expect(r.imagesDeclared).toContain(i)
   })
 
+  it('caderno importado de PDF: mantém as páginas do PDF e inclui as páginas novas com a folha', async () => {
+    const src = await PDFDocument.create()
+    const font = await src.embedFont(StandardFonts.Helvetica)
+    src.addPage([595.28, 841.89]).drawText('Pagina importada', { x: 72, y: 760, size: 14, font })
+    const srcBytes = await src.save()
+    const bytes = await exportNotebookPdf({
+      notebook: notebook({ kind: 'notebook', title: 'Importado', pdfId: 'x', paper: 'grid' }),
+      pages: [
+        page({ id: 'a', pdfPageIndex: 0, paper: 'plain' }),
+        page({ id: 'b', index: 1, pdfPageIndex: null, paper: 'grid' }),
+      ],
+      elements: { b: [el('b', text('Escrita na página nova'), 't')] },
+      pdfBytes: srcBytes.buffer.slice(srcBytes.byteOffset, srcBytes.byteOffset + srcBytes.byteLength) as ArrayBuffer,
+    })
+    const out = await PDFDocument.load(bytes)
+    expect(out.getPageCount()).toBe(2)
+    const texts = await extractText(bytes)
+    expect(texts[0]).toContain('Pagina importada')
+    expect(texts[1]).toContain('Escrita na página nova')
+    expect(exportFileName(notebook({ kind: 'notebook', title: 'Importado', pdfId: 'x' }))).toBe('Importado.pdf')
+  })
+
   it('sem desenhador (fora do navegador), caracteres fora da fonte viram "?"', async () => {
     const bytes = await exportNotebookPdf({
       notebook: notebook(), pages: [page()], elements: { p1: [el('p1', text('Prova 📚 amanhã ✅'), 't')] },
@@ -184,7 +206,7 @@ describe('exportar PDF', () => {
   })
 
   it('PDF sem o arquivo original avisa em vez de gerar vazio', async () => {
-    await expect(exportNotebookPdf({ notebook: notebook({ kind: 'pdf' }), pages: [], elements: {} }))
+    await expect(exportNotebookPdf({ notebook: notebook({ kind: 'pdf', pdfId: 'x' }), pages: [], elements: {} }))
       .rejects.toThrow('não está neste aparelho')
   })
 

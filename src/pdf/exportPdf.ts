@@ -211,7 +211,8 @@ export interface ExportInput {
 
 /** Gera o PDF com as anotações gravadas. Em PDFs importados, o conteúdo original é preservado. */
 export async function exportNotebookPdf({ notebook, pages, elements, pdfBytes, renderGlyph }: ExportInput): Promise<Uint8Array> {
-  const isPdf = notebook.kind === 'pdf'
+  // PDF importado ou caderno importado de um PDF: parte do arquivo original
+  const isPdf = Boolean(notebook.pdfId)
   if (isPdf && !pdfBytes) throw new Error('O arquivo PDF original não está neste aparelho.')
   const doc = isPdf ? await PDFDocument.load(pdfBytes!, { ignoreEncryption: true }) : await PDFDocument.create()
   doc.setTitle(notebook.title)

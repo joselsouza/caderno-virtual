@@ -248,3 +248,31 @@ describe('menu do perfil: Minhas pastas | Meus cadernos | PDF\'s', () => {
     expect(await screen.findByText('Pastas')).toBeInTheDocument()
   })
 })
+
+describe('importar caderno: somente PDF', () => {
+  it('arquivo que não é PDF fica bloqueado; PDF libera o Importar e sugere o nome', async () => {
+    const u = userEvent.setup({ applyAccept: false })
+    renderApp('/', { client: null, localModeAllowed: true })
+    await u.click(await screen.findByText(/continuar sem conta/i))
+    await u.click(await screen.findByRole('button', { name: /novo/i }))
+    await u.click(screen.getByRole('menuitem', { name: /importar caderno/i }))
+    const input = screen.getByLabelText('Arquivo') as HTMLInputElement
+    expect(input.accept).toBe('application/pdf,.pdf')
+    const importar = screen.getByRole('button', { name: 'Importar' })
+    expect(importar).toBeDisabled()
+
+    // imagem renomeada para .pdf: o conteúdo denuncia
+    await u.upload(input, new File(['\x89PNG\r\n'], 'foto.pdf', { type: 'application/pdf' }))
+    expect(await screen.findByText(/não é um PDF/)).toBeInTheDocument()
+    expect(importar).toBeDisabled()
+    // texto comum
+    await u.upload(input, new File(['ola'], 'notas.txt', { type: 'text/plain' }))
+    expect(importar).toBeDisabled()
+
+    // PDF de verdade
+    await u.upload(input, new File(['%PDF-1.7\n%...'], 'Caderno de Física.pdf', { type: 'application/pdf' }))
+    expect(await screen.findByText('Caderno de Física.pdf')).toBeInTheDocument()
+    expect(screen.getByLabelText('Nome')).toHaveValue('Caderno de Física')
+    expect(importar).toBeEnabled()
+  })
+})

@@ -10,6 +10,7 @@ import type { Folder, Notebook, PaperType } from '../db/types'
 import { Icon } from '../components/Icon'
 import { Logo } from '../components/Logo'
 import { COVER_COLORS, coverName, isLightColor, normalizeCover } from '../lib/covers'
+import { hasPdfName, looksLikePdf } from '../lib/pdfFile'
 import { Modal } from '../components/Modal'
 import { ProfileMenu } from '../components/ProfileMenu'
 import { SyncBadge } from '../components/SyncBadge'
@@ -21,6 +22,7 @@ type Dialog =
   | { kind: 'delete'; notebook: Notebook }
   | { kind: 'move'; notebook: Notebook }
   | { kind: 'newFolder' }
+  | { kind: 'import' }
   | { kind: 'renameFolder'; folder: Folder }
   | { kind: 'deleteFolder'; folder: Folder }
   | null
@@ -110,6 +112,79 @@ function NotebookForm({ initial, showPaper, submitLabel, onSubmit, onCancel }: {
       <div className="modal-actions">
         <button type="button" className="btn" onClick={onCancel}>Cancelar</button>
         <button type="submit" className="btn primary" disabled={busy}>{submitLabel}</button>
+      </div>
+    </form>
+  )
+}
+
+interface ImportValue { fileName: string; data: ArrayBuffer; title: string; cover: string }
+
+/** "Importar caderno": recebe somente PDF; cada página do PDF vira uma página do caderno. */
+function ImportNotebookForm({ onSubmit, onCancel }: {
+  onSubmit: (v: ImportValue) => Promise<void>
+  onCancel: () => void
+}) {
+  const [picked, setPicked] = useState<{ fileName: string; data: ArrayBuffer } | null>(null)
+  const [problem, setProblem] = useState<'not-pdf' | 'unreadable' | null>(null)
+  const [title, setTitle] = useState('')
+  const [cover, setCover] = useState(COVER_COLORS[0].color)
+  const [busy, setBusy] = useState(false)
+
+  async function pick(file: File | undefined) {
+    if (!file) return
+    const data = await file.arrayBuffer()
+    // extensão/tipo e conteúdo: só passa PDF de verdade
+    if (!hasPdfName(file) || !looksLikePdf(data)) {
+      setPicked(null)
+      setProblem('not-pdf')
+      return
+    }
+    setProblem(null)
+    setPicked({ fileName: file.name, data })
+    setTitle((t) => t || file.name.replace(/\.pdf$/i, ''))
+  }
+
+  return (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault()
+        if (!picked) return
+        setBusy(true)
+        try {
+          await onSubmit({ ...picked, title, cover })
+        } catch (err) {
+          console.error('Não foi possível importar o caderno:', err)
+          setProblem('unreadable')
+          setPicked(null)
+        } finally {
+          setBusy(false)
+        }
+      }}
+    >
+      <label className="field">
+        Arquivo
+        <input className="file-input" type="file" accept="application/pdf,.pdf" onChange={(e) => pick(e.target.files?.[0])} />
+      </label>
+      <span className="muted small" aria-live="polite">
+        {picked
+          ? picked.fileName
+          : problem === 'not-pdf'
+            ? 'Esse arquivo não é um PDF. Somente PDF.'
+            : problem === 'unreadable'
+              ? 'Não foi possível ler esse PDF. Escolha outro arquivo.'
+              : 'Somente PDF.'}
+      </span>
+      <label className="field">
+        Nome
+        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Nome do caderno" maxLength={120} />
+      </label>
+      <div className="cover-row">
+        <CoverArt color={cover} size="mini" />
+        <CoverPicker value={cover} onChange={setCover} />
+      </div>
+      <div className="modal-actions">
+        <button type="button" className="btn" onClick={onCancel}>Cancelar</button>
+        <button type="submit" className="btn primary" disabled={!picked || busy}>{busy ? 'Importando…' : 'Importar'}</button>
       </div>
     </form>
   )
@@ -326,6 +401,7 @@ export function LibraryPage({ view = 'home' }: { view?: LibraryView }) {
     setImporting(true)
     try {
       const buffer = await file.arrayBuffer()
+      if (!looksLikePdf(buffer)) throw new Error(`"${file.name}" não é um PDF`)
       const { openPdf, readPageSizes, closePdf } = await import('../pdf/pdf')
       const doc = await openPdf(buffer)
       const pageSizes = await readPageSizes(doc)
@@ -343,6 +419,18 @@ export function LibraryPage({ view = 'home' }: { view?: LibraryView }) {
     } finally {
       setImporting(false)
     }
+  }
+
+  async function importNotebook(v: ImportValue) {
+    const { openPdf, readPageSizes, closePdf } = await import('../pdf/pdf')
+    const doc = await openPdf(v.data)
+    const pageSizes = await readPageSizes(doc)
+    await closePdf(doc)
+    const nb = await createPdfNotebook(userId, {
+      title: v.title, fileName: v.fileName, data: v.data, pageSizes, folderId, kind: 'notebook', cover: v.cover,
+    })
+    setDialog(null)
+    navigate(`/caderno/${nb.id}`)
   }
 
   const showFolders = ((view === 'home' && !folderId) || view === 'folders') && (folders?.length ?? 0) > 0
@@ -394,6 +482,11 @@ export function LibraryPage({ view = 'home' }: { view?: LibraryView }) {
                 {(view === 'home' || view === 'notebooks') && (
                   <button role="menuitem" onClick={() => { setNewMenu(false); setDialog({ kind: 'new' }) }}>
                     <Icon name="book" size={18} /> Novo caderno
+                  </button>
+                )}
+                {(view === 'home' || view === 'notebooks') && (
+                  <button role="menuitem" onClick={() => { setNewMenu(false); setDialog({ kind: 'import' }) }}>
+                    <Icon name="download" size={18} /> Importar caderno
                   </button>
                 )}
                 {(view === 'home' || view === 'pdfs') && (
@@ -552,6 +645,11 @@ export function LibraryPage({ view = 'home' }: { view?: LibraryView }) {
               Excluir
             </button>
           </div>
+        </Modal>
+      )}
+      {dialog?.kind === 'import' && (
+        <Modal title={folder ? `Importar caderno em "${folder.name}"` : 'Importar caderno'} onClose={() => setDialog(null)}>
+          <ImportNotebookForm onCancel={() => setDialog(null)} onSubmit={importNotebook} />
         </Modal>
       )}
       {dialog?.kind === 'newFolder' && (

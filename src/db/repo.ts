@@ -112,18 +112,25 @@ export async function createPdfNotebook(
     data: ArrayBuffer
     pageSizes: { width: number; height: number }[]
     folderId?: string | null
+    /**
+     * 'pdf' (padrão): fica em PDF's, sem capa.
+     * 'notebook': "Importar caderno" — o PDF vira um caderno (capa, seção Cadernos, aceita páginas novas).
+     */
+    kind?: Notebook['kind']
+    cover?: string
   },
 ): Promise<Notebook> {
   if (input.pageSizes.length === 0) throw new Error('O PDF não tem páginas.')
   const pdfId = newId()
+  const kind = input.kind ?? 'pdf'
   const notebook: Notebook = {
     ...syncBase(userId),
     id: newId(),
-    title: input.title.trim() || input.fileName.replace(/\.pdf$/i, '') || 'PDF',
+    title: input.title.trim() || input.fileName.replace(/\.pdf$/i, '') || (kind === 'pdf' ? 'PDF' : 'Caderno importado'),
     folderId: input.folderId ?? null,
-    kind: 'pdf',
+    kind,
     paper: 'plain',
-    cover: null,
+    cover: kind === 'notebook' ? normalizeCover(input.cover) : null,
     pdfId,
   }
   const pages = input.pageSizes.map((size, i) => makePage(userId, notebook.id, i, size, 'plain', i))

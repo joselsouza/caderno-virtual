@@ -48,7 +48,8 @@ export function NotebookPage() {
   }, [id])
 
   // Abre o PDF de fundo (local; se não houver, baixa do Supabase)
-  const pdfId = notebook?.kind === 'pdf' ? notebook.pdfId : null
+  // PDF importado ou caderno importado de um PDF: as páginas usam o PDF como fundo
+  const pdfId = notebook?.pdfId ?? null
   useEffect(() => {
     if (!pdfId) return
     let cancelled = false
@@ -79,7 +80,7 @@ export function NotebookPage() {
     setExporting(true)
     try {
       let pdfBytes: ArrayBuffer | undefined
-      if (nb.kind === 'pdf' && nb.pdfId) {
+      if (nb.pdfId) {
         pdfBytes = await getPdfData(nb.pdfId)
         if (!pdfBytes && supabase && mode === 'supabase' && user) pdfBytes = await downloadPdf(supabase, user.id, nb.pdfId)
       }
