@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useAuth } from '../auth/context'
 import {
-  createFolder, createNotebook, createPdfNotebook, deleteFolder, deleteNotebook, listFolders, listNotebooks,
+  createFolder, createNotebook, createPdfNotebook, deleteFolder, deleteNotebook, getPdfData, listFolders, listNotebooks,
   moveNotebook, renameFolder, updateNotebook,
 } from '../db/repo'
 import type { Folder, Notebook, PaperType } from '../db/types'
@@ -11,6 +11,10 @@ import { Icon } from '../components/Icon'
 import { Logo } from '../components/Logo'
 import { COVER_COLORS, coverName, isLightColor, normalizeCover } from '../lib/covers'
 import { hasPdfName, looksLikePdf } from '../lib/pdfFile'
+import { useInView } from '../editor/useInView'
+import { supabase } from '../lib/supabase'
+import { pdfCoverUrl } from '../pdf/pdfThumb'
+import { downloadPdf } from '../sync/sync'
 import { Modal } from '../components/Modal'
 import { ProfileMenu } from '../components/ProfileMenu'
 import { SyncBadge } from '../components/SyncBadge'
@@ -50,6 +54,30 @@ function CoverArt({ color, size = 'full' }: { color: string; size?: 'full' | 'mi
     <span className={`cover-art ${size}${isLightColor(c) ? ' light' : ''}`} style={{ background: c }}>
       <span className="cover-spine" />
       <span className="cover-band" />
+    </span>
+  )
+}
+
+/** Capa de PDF: a 1ª página do próprio documento (gerada só quando o card aparece na tela). */
+function PdfCover({ pdfId }: { pdfId: string | null }) {
+  const { user, mode } = useAuth()
+  const ref = useRef<HTMLSpanElement>(null)
+  const visible = useInView(ref, '300px 0px')
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    if (!pdfId || !visible || url) return
+    let alive = true
+    pdfCoverUrl(pdfId, async () => {
+      const local = await getPdfData(pdfId)
+      if (local || !supabase || mode !== 'supabase' || !user) return local
+      return downloadPdf(supabase, user.id, pdfId)
+    }).then((u) => { if (alive) setUrl(u) })
+    return () => { alive = false }
+  }, [pdfId, visible, url, mode, user])
+  return (
+    <span ref={ref} className="pdf-cover">
+      {url && <img src={url} alt="" draggable={false} />}
+      <span className="cover-badge"><Icon name="file" size={16} /> PDF</span>
     </span>
   )
 }
@@ -286,7 +314,7 @@ function NotebookCard({ notebook, folderName, onOpen, onEdit, onMove, onDelete }
     <div className="card" ref={ref}>
       <button className={`cover ${notebook.kind === 'pdf' ? 'pdf' : 'notebook'}`} onClick={onOpen} aria-label={`Abrir ${notebook.title}`}>
         {notebook.kind === 'pdf'
-          ? <span className="cover-badge"><Icon name="file" size={16} /> PDF</span>
+          ? <PdfCover pdfId={notebook.pdfId} />
           : <CoverArt color={notebook.cover ?? ''} />}
       </button>
       <div className="card-info">

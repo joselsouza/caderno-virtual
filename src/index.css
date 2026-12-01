@@ -97,7 +97,9 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-
     linear-gradient(90deg, rgba(92, 122, 160, 0.3) 1px, transparent 1px);
   background-size: 10px 10px;
 }
-.cover.pdf { background: #fff; }
+.cover.pdf { background: #fff; overflow: hidden; }
+.pdf-cover { position: absolute; inset: 0; display: block; }
+.pdf-cover img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
 .cover-badge {
   position: absolute; left: 10px; bottom: 10px; display: inline-flex; gap: 4px; align-items: center;
   background: var(--text); color: #fff; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 6px;
