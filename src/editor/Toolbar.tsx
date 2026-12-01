@@ -69,15 +69,6 @@ export function Toolbar({ title, onBack, onExport, exporting, pagesOpen, onToggl
           aria-label="Páginas" title="Páginas"><Icon name="pages" /></button>
         <h1 className="toolbar-title" title={title}>{title}</h1>
 
-        <div className="group tools" role="toolbar" aria-label="Ferramentas">
-          {TOOLS.map((t) => (
-            <button key={t.id} className={`icon-btn${tool === t.id ? ' active' : ''}`} aria-pressed={tool === t.id}
-              aria-label={t.label} title={t.label} onClick={() => setTool(t.id)}>
-              <Icon name={t.icon} />
-            </button>
-          ))}
-        </div>
-
         <div className="group">
           <button className="icon-btn" onClick={undo} disabled={!canUndo} aria-label="Desfazer" title="Desfazer"><Icon name="undo" /></button>
           <button className="icon-btn" onClick={redo} disabled={!canRedo} aria-label="Refazer" title="Refazer"><Icon name="redo" /></button>
@@ -100,33 +91,43 @@ export function Toolbar({ title, onBack, onExport, exporting, pagesOpen, onToggl
       </div>
 
       <div className="toolbar-row options">
-        {(tool === 'pen' || tool === 'text') && (
-          <>
-            <Swatches colors={PEN_COLORS} value={pen.color} onChange={(color) => setPen({ color })} />
-            {tool === 'pen' && <Sizes sizes={PEN_SIZES} value={pen.size} onChange={(size) => setPen({ size })} scale={2} />}
-            {tool === 'text' && <span className="hint">Toque na folha para escrever. Toque num texto para editar.</span>}
-          </>
-        )}
-        {tool === 'highlighter' && (
-          <>
-            <Swatches colors={HIGHLIGHTER_COLORS} value={highlighter.color} onChange={(color) => setHighlighter({ color })} />
-            <Sizes sizes={HIGHLIGHTER_SIZES} value={highlighter.size} onChange={(size) => setHighlighter({ size })} scale={0.8} />
-          </>
-        )}
-        {tool === 'eraser' && (
-          <>
-            <div className="group erasers" role="radiogroup" aria-label="Tamanho da borracha">
-              {ERASER_SIZES.map((e) => (
-                <button key={e.id} role="radio" aria-checked={eraserSize === e.size} aria-label={`Borracha ${e.label.toLowerCase()}`}
-                  className={`eraser-option${eraserSize === e.size ? ' active' : ''}`} onClick={() => setEraserSize(e.size)}>
-                  <span className="eraser-dot" style={{ width: e.size * 0.9 + 4, height: e.size * 0.9 + 4 }} />
-                  {e.label}
-                </button>
-              ))}
+        <div className="draw-bar" role="toolbar" aria-label="Ferramentas">
+          <div className="group tools">
+            {TOOLS.map((t) => (
+              <button key={t.id} className={`icon-btn${tool === t.id ? ' active' : ''}`} aria-pressed={tool === t.id}
+                aria-label={t.label} title={t.label} onClick={() => setTool(t.id)}>
+                <Icon name={t.icon} />
+              </button>
+            ))}
+          </div>
+          {tool !== 'select' && (
+            <div className="draw-options">
+              {(tool === 'pen' || tool === 'text') && (
+                <Swatches colors={PEN_COLORS} value={pen.color} onChange={(color) => setPen({ color })} />
+              )}
+              {tool === 'pen' && <Sizes sizes={PEN_SIZES} value={pen.size} onChange={(size) => setPen({ size })} scale={2} />}
+              {tool === 'highlighter' && (
+                <>
+                  <Swatches colors={HIGHLIGHTER_COLORS} value={highlighter.color} onChange={(color) => setHighlighter({ color })} />
+                  <Sizes sizes={HIGHLIGHTER_SIZES} value={highlighter.size} onChange={(size) => setHighlighter({ size })} scale={0.8} />
+                </>
+              )}
+              {tool === 'eraser' && (
+                <div className="group sizes erasers" role="radiogroup" aria-label="Tamanho da borracha">
+                  {ERASER_SIZES.map((e) => (
+                    <button key={e.id} role="radio" aria-checked={eraserSize === e.size} aria-label={`Borracha ${e.label.toLowerCase()}`}
+                      title={`Borracha ${e.label.toLowerCase()}`} className={`size${eraserSize === e.size ? ' active' : ''}`}
+                      onClick={() => setEraserSize(e.size)}>
+                      <span className="eraser-dot" style={{ width: e.size * 0.6 + 6, height: e.size * 0.6 + 6 }} />
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
-            <span className="hint">Passe a borracha por cima do que quer apagar. Encostar num texto apaga a caixa inteira.</span>
-          </>
-        )}
+          )}
+        </div>
+        {tool === 'text' && <span className="hint">Toque na folha para escrever. Toque num texto para editar.</span>}
+        {tool === 'eraser' && <span className="hint">Passe a borracha por cima do que quer apagar. Encostar num texto apaga a caixa inteira.</span>}
         {tool === 'select' && <span className="hint">Arraste na diagonal para selecionar com um retângulo. Arraste a caixa para mover e as bolinhas dos cantos para redimensionar.</span>}
         <span className="toolbar-sync"><SyncBadge /></span>
       </div>
