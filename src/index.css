@@ -130,7 +130,8 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-
 
 /* Sincronização */
 .sync-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); white-space: nowrap; }
-.sync-badge
+.sync-badge.error { color: var(--danger); }
+
 /* Editor */
 .editor { height: 100%; display: flex; flex-direction: column; }
 .toolbar { background: var(--surface); border-bottom: 1px solid var(--border); padding-top: env(safe-area-inset-top); z-index: 10; }
@@ -202,7 +203,8 @@ textarea.text-el { pointer-events: auto; resize: none; outline: none; border-col
 textarea.text-el { border-color: var(--text); }
 .selection-box { border-color: var(--text); }
 .selection-handle { border-color: var(--text); }
-.sync-badge
+.sync-badge.error { color: var(--text); font-weight: 600; }
+
 /* Capas dos cadernos */
 .cover.notebook { border: 0; padding: 0; background: none; overflow: hidden; }
 .cover-art {
@@ -284,3 +286,4 @@ button.sync-badge { border: 0; background: none; padding: 6px 4px; cursor: point
 .sync-pop p { color: var(--muted); }
 .sync-error { display: block; font-size: 12px; padding: 8px; border-radius: 8px; background: var(--surface-2); overflow-wrap: anywhere; white-space: pre-wrap; }
 .sync-pop .btn { align-self: flex-start; }
+.field .file-input { height: auto; padding: 10px 0; border: 0; font-size: 15px; color: var(--text); }
