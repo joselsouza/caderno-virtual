@@ -63,7 +63,7 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-
 }
 
 /* Biblioteca */
-.library { min-height: 100%; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+.library { min-height: 100%; padding: env(safe-area-inset-top) 0 calc(76px + env(safe-area-inset-bottom)); }
 .library-header {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   padding: 20px 24px; position: sticky; top: 0; background: var(--bg); z-index: 5;
@@ -105,6 +105,7 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-
   background: var(--text); color: #fff; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 6px;
 }
 .card-info { display: flex; justify-content: space-between; align-items: flex-start; gap: 4px; margin-top: 10px; }
+.card-info > div:first-child { min-width: 0; }
 .card-info h3 { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 130px; }
 .card-menu { top: auto; bottom: 48px; }
 .empty-state { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 80px 24px; color: var(--muted); text-align: center; }
@@ -272,9 +273,27 @@ textarea.text-el { border-color: var(--text); }
 .profile-head div { display: flex; flex-direction: column; min-width: 0; }
 .profile-head strong, .profile-head span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .profile-menu hr { border: 0; border-top: 1px solid var(--border); margin: 6px 4px; }
-.menu-link { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 8px; font-size: 15px; color: inherit; text-decoration: none; }
-.menu-link:hover { background: var(--surface-2); }
-.menu-link.active { background: var(--text); color: #fff; }
+
+/* Rodapé: navegação principal */
+.bottom-nav {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 15;
+  display: flex; justify-content: center; gap: 4px;
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+  background: var(--surface); border-top: 1px solid var(--border);
+}
+.bottom-link {
+  flex: 1; max-width: 120px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 6px 4px; border-radius: 10px; color: var(--muted); text-decoration: none; font-size: 12px; font-weight: 600;
+  -webkit-tap-highlight-color: transparent;
+}
+.bottom-link span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bottom-link.active { color: var(--text); background: var(--surface-2); }
+@media (hover: hover) { .bottom-link:hover { color: var(--text); } }
+
+/* Estrela de favorito no card */
+.card-buttons { display: flex; align-items: center; flex: none; }
+.star-btn { color: var(--muted); }
+.star-btn.on { color: #e0a100; }
 .card-folder { display: inline-flex; align-items: center; gap: 3px; }
 
 /* Sincronização: detalhe ao tocar */
@@ -289,3 +308,4 @@ button.sync-badge { border: 0; background: none; padding: 6px 4px; cursor: point
 .sync-error { display: block; font-size: 12px; padding: 8px; border-radius: 8px; background: var(--surface-2); overflow-wrap: anywhere; white-space: pre-wrap; }
 .sync-pop .btn { align-self: flex-start; }
 .field .file-input { height: auto; padding: 10px 0; border: 0; font-size: 15px; color: var(--text); }
+.card-buttons .icon-btn { width: 36px; height: 36px; }

@@ -1,4 +1,4 @@
-/** Logo do Caderno: caderno espiral branco sobre quadrado preto. */
+/** Logo do meuCaderno: caderno espiral branco sobre quadrado preto. */
 export function Logo({ size = 64, title }: { size?: number; title?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" role={title ? 'img' : undefined}

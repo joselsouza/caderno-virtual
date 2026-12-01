@@ -35,8 +35,8 @@ export function LoginPage() {
   return (
     <main className="login">
       <div className="login-card">
-        <div className="login-logo"><Logo size={72} title="Caderno" /></div>
-        <h1>Caderno</h1>
+        <div className="login-logo"><Logo size={72} title="meuCaderno" /></div>
+        <h1>meuCaderno</h1>
         <p className="muted">Seus cadernos e PDFs anotados, no iPad e no navegador.</p>
 
         <button className="btn-google" onClick={handleGoogle} disabled={busy || mode !== 'supabase'}>

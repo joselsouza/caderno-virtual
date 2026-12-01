@@ -37,8 +37,8 @@ export default defineConfig(({ command, mode }) => {
       injectRegister: false,
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Caderno',
-        short_name: 'Caderno',
+        name: 'meuCaderno',
+        short_name: 'meuCaderno',
         description: 'Cadernos e PDFs anotados com a Apple Pencil.',
         lang: 'pt-BR',
         start_url: '/',

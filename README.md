@@ -1,4 +1,4 @@
-# Caderno
+# meuCaderno
 
 Caderno virtual para anotações no iPad com Apple Pencil: cadernos com folha lisa ou quadriculada,
 caneta e marca-texto, caixas de texto, seleção por laço e PDFs anotáveis. Os dados ficam primeiro
@@ -52,6 +52,7 @@ São três etapas: criar o projeto no Supabase, criar a credencial OAuth no Goog
      Projetos novos do Supabase não fazem isso sozinhos; sem esse passo, a sincronização dá `permission denied`;
    - [`0003_cover.sql`](supabase/migrations/0003_cover.sql): coluna `cover_color` (cor da capa dos cadernos).
    - [`0004_folders.sql`](supabase/migrations/0004_folders.sql): tabela `folders` (pastas) e coluna `folder_id` nos cadernos.
+   - [`0005_favorites.sql`](supabase/migrations/0005_favorites.sql): coluna `favorite` (estrela dos favoritos).
 3. **Project Settings → API** (ou **API Keys**): copie a **Project URL** e a chave **anon / publishable**
    para o `.env.local`:
    ```
@@ -99,6 +100,7 @@ Reinicie o `npm run dev`, abra `http://localhost:5180` e clique em **Entrar com 
 | "Erro ao sincronizar" com `permission denied` / `42501` | falta rodar `0002_grants.sql` |
 | "Erro ao sincronizar" com `cover_color` | falta rodar `0003_cover.sql` |
 | "Erro ao sincronizar" com `folders` ou `folder_id` | falta rodar `0004_folders.sql` |
+| "Erro ao sincronizar" com `favorite` | falta rodar `0005_favorites.sql` |
 | A URL termina em `/rest/v1/` | use só `https://SEU-PROJETO.supabase.co` no `.env.local` |
 
 ## Testar no iPad

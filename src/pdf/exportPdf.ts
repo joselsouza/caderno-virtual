@@ -216,7 +216,7 @@ export async function exportNotebookPdf({ notebook, pages, elements, pdfBytes, r
   if (isPdf && !pdfBytes) throw new Error('O arquivo PDF original não está neste aparelho.')
   const doc = isPdf ? await PDFDocument.load(pdfBytes!, { ignoreEncryption: true }) : await PDFDocument.create()
   doc.setTitle(notebook.title)
-  doc.setProducer('Caderno')
+  doc.setProducer('meuCaderno')
   const font = await doc.embedFont(StandardFonts.Helvetica)
   const encodable = makeEncodable(font)
   const source = isPdf ? doc.getPages() : []
