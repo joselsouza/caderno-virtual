@@ -28,7 +28,7 @@ export function PagesPanel({ pages, current, onGo, onDelete, onAdd, onClose }: P
         <strong>Páginas</strong>
         <span className="muted small">{pages.length}</span>
         <button className="icon-btn pages-panel-close" onClick={onClose} aria-label="Fechar painel de páginas" title="Fechar">
-          <Icon name="back" size={18} />
+          <Icon name="pages" size={20} />
         </button>
       </div>
       <ol ref={listRef} className="pages-panel-list">
