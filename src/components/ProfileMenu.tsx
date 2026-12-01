@@ -21,7 +21,7 @@ function Avatar({ url, name, size }: { url: string | null; name: string; size: n
 }
 
 /** Foto e nome do usuário; o submenu leva às listas e tem o Sair. */
-export function ProfileMenu({ onError }: { onError: (message: string) => void }) {
+export function ProfileMenu() {
   const { user, signOut } = useAuth()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -53,7 +53,7 @@ export function ProfileMenu({ onError }: { onError: (message: string) => void })
             ))}
           </nav>
           <hr />
-          <button role="menuitem" onClick={() => { setOpen(false); signOut().catch((e) => onError(String(e))) }}>
+          <button role="menuitem" onClick={() => { setOpen(false); signOut().catch((e) => console.error('Não foi possível sair:', e)) }}>
             <Icon name="logout" size={18} /> Sair
           </button>
         </div>

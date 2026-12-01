@@ -61,12 +61,16 @@ describe('login com Google', () => {
     })
   })
 
-  it('mostra o erro quando o Supabase recusa o login', async () => {
+  it('quando o Supabase recusa o login, não mostra pop-up: o botão volta a ficar disponível', async () => {
     const { client, auth } = fakeAuthClient(null)
     auth.signInWithOAuth.mockResolvedValueOnce({ data: {}, error: new Error('provider is not enabled') })
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     renderApp('/', { client })
     await userEvent.click(await screen.findByRole('button', { name: /entrar com google/i }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('provider is not enabled')
+    expect(await screen.findByRole('button', { name: /entrar com google/i })).toBeEnabled()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(log).toHaveBeenCalled()
+    log.mockRestore()
   })
 
   it('com sessão, abre os cadernos e mostra o usuário; "Sair" volta ao login', async () => {
@@ -93,10 +97,10 @@ describe('login com Google', () => {
     expect(await screen.findByText('Meus cadernos')).toBeInTheDocument()
   })
 
-  it('sem Supabase configurado, avisa e desativa o botão', async () => {
+  it('sem Supabase configurado, desativa o botão (sem aviso na tela)', async () => {
     renderApp('/', { client: null })
     expect(await screen.findByRole('button', { name: /entrar com google/i })).toBeDisabled()
-    expect(screen.getByText(/supabase não configurado/i)).toBeInTheDocument()
+    expect(screen.queryByText(/supabase não configurado/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/continuar sem conta/i)).not.toBeInTheDocument()
   })
 })

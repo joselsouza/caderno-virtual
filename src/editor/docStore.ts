@@ -15,7 +15,6 @@ interface DocState {
   undoStack: Change[][]
   redoStack: Change[][]
   status: 'idle' | 'loading' | 'ready' | 'missing'
-  error: string | null
   load: (notebookId: string) => Promise<void>
   reset: () => void
   commit: (changes: Change[]) => void
@@ -62,7 +61,7 @@ export const useDoc = create<DocState>((set, get) => {
     const nb = get().notebook
     saveElements(upserts, removals)
       .then(() => nb && touchNotebook(nb.id))
-      .catch((e) => set({ error: `Não foi possível salvar: ${e instanceof Error ? e.message : e}` }))
+      .catch((e) => console.error('Não foi possível salvar:', e))
   }
 
   return {
@@ -72,10 +71,9 @@ export const useDoc = create<DocState>((set, get) => {
     undoStack: [],
     redoStack: [],
     status: 'idle',
-    error: null,
 
     async load(notebookId) {
-      set({ status: 'loading', error: null, notebook: null, pages: [], elements: {}, undoStack: [], redoStack: [] })
+      set({ status: 'loading', notebook: null, pages: [], elements: {}, undoStack: [], redoStack: [] })
       const notebook = await getNotebook(notebookId)
       if (!notebook) return set({ status: 'missing' })
       const [pages, elements] = await Promise.all([listPages(notebookId), listElements(notebookId)])
@@ -83,7 +81,7 @@ export const useDoc = create<DocState>((set, get) => {
     },
 
     reset() {
-      set({ notebook: null, pages: [], elements: {}, undoStack: [], redoStack: [], status: 'idle', error: null })
+      set({ notebook: null, pages: [], elements: {}, undoStack: [], redoStack: [], status: 'idle' })
     },
 
     commit(changes) {

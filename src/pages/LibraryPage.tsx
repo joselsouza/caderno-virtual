@@ -287,7 +287,6 @@ export function LibraryPage({ view = 'home' }: { view?: LibraryView }) {
   const [dialog, setDialog] = useState<Dialog>(null)
   const [newMenu, setNewMenu] = useState(false)
   const [importing, setImporting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const newRef = useRef<HTMLDivElement>(null)
   useClickOutside(newRef, newMenu, () => setNewMenu(false))
@@ -325,7 +324,6 @@ export function LibraryPage({ view = 'home' }: { view?: LibraryView }) {
 
   async function importPdf(file: File) {
     setImporting(true)
-    setError(null)
     try {
       const buffer = await file.arrayBuffer()
       const { openPdf, readPageSizes, closePdf } = await import('../pdf/pdf')
@@ -341,7 +339,7 @@ export function LibraryPage({ view = 'home' }: { view?: LibraryView }) {
       })
       navigate(`/caderno/${nb.id}`)
     } catch (e) {
-      setError(`Não foi possível abrir o PDF: ${e instanceof Error ? e.message : e}`)
+      console.error('Não foi possível abrir o PDF:', e)
     } finally {
       setImporting(false)
     }
@@ -406,7 +404,7 @@ export function LibraryPage({ view = 'home' }: { view?: LibraryView }) {
               </div>
             )}
           </div>
-          <ProfileMenu onError={setError} />
+          <ProfileMenu />
         </div>
       </header>
 
@@ -422,7 +420,6 @@ export function LibraryPage({ view = 'home' }: { view?: LibraryView }) {
         }}
       />
 
-      {error && <div className="banner error" role="alert">{error}</div>}
 
       {loading ? (
         <p className="muted pad">Carregando…</p>

@@ -18,18 +18,16 @@ export function LoginPage() {
   const { status, mode, signInWithGoogle, signInLocal } = useAuth()
   const location = useLocation()
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const from = (location.state as { from?: string } | null)?.from ?? '/'
 
   if (status === 'signedIn') return <Navigate to={from} replace />
 
   async function handleGoogle() {
     setBusy(true)
-    setError(null)
     try {
       await signInWithGoogle()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Não foi possível entrar com o Google.')
+      console.error('Não foi possível entrar com o Google:', e)
       setBusy(false)
     }
   }
@@ -46,14 +44,7 @@ export function LoginPage() {
           {busy ? 'Redirecionando…' : 'Entrar com Google'}
         </button>
 
-        {error && <p className="error" role="alert">{error}</p>}
 
-        {mode !== 'supabase' && (
-          <div className="notice">
-            <strong>Supabase não configurado.</strong> Copie <code>.env.example</code> para{' '}
-            <code>.env.local</code> e preencha as chaves (passo a passo no README).
-          </div>
-        )}
         {mode === 'local' && (
           <button className="btn-link" onClick={signInLocal}>
             Continuar sem conta (modo local de desenvolvimento)
