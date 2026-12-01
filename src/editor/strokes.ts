@@ -18,16 +18,31 @@ export function strokeOptions(data: StrokeData, complete: boolean): StrokeOption
   }
   return {
     size: data.size,
-    thinning: data.pressure ? 0.55 : 0.4,
-    smoothing: 0.55,
-    streamline: 0.4,
+    // pouca variação de espessura: a pressão do Pencil oscila e fazia a letra "tremer"
+    thinning: data.pressure ? 0.3 : 0.2,
+    smoothing: 0.75,
+    streamline: 0.6,
     simulatePressure: !data.pressure,
+    easing: (t) => Math.sin((t * Math.PI) / 2),
+    start: { taper: 0, cap: true },
+    end: { taper: 0, cap: true },
     last: complete,
   }
 }
 
+/** Filtro passa-baixa na pressão: tira o ruído ponto a ponto sem perder a intenção do traço. */
+export function smoothPressure(points: number[][], alpha = 0.2): number[][] {
+  if (points.length < 2) return points
+  let p = points[0][2] ?? 0.5
+  return points.map((pt) => {
+    p += ((pt[2] ?? 0.5) - p) * alpha
+    return [pt[0], pt[1], p]
+  })
+}
+
 export function strokeOutline(data: StrokeData, complete = true): number[][] {
-  return getStroke(data.points, strokeOptions(data, complete))
+  const points = data.tool === 'pen' && data.pressure ? smoothPressure(data.points) : data.points
+  return getStroke(points, strokeOptions(data, complete))
 }
 
 const avg = (a: number, b: number) => (a + b) / 2

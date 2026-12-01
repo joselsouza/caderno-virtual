@@ -300,7 +300,7 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
       const pt = toPoint(ev)
       if (g.kind === 'draw') {
         const last = g.data.points[g.data.points.length - 1]
-        if (Math.hypot(pt[0] - last[0], pt[1] - last[1]) < 0.35 / zoom) continue
+        if (Math.hypot(pt[0] - last[0], pt[1] - last[1]) < 0.8 / zoom) continue
         g.data.points.push(pt)
       } else if (g.kind === 'erase') {
         eraseTo(g, pt[0], pt[1])
