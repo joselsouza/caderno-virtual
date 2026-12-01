@@ -78,14 +78,12 @@ describe('login com Google', () => {
     renderApp('/', { client })
     expect(await screen.findByText('Meus cadernos')).toBeInTheDocument()
     expect(screen.getByText('Pessoa Teste')).toBeInTheDocument()
-    // as listas ficam no rodapé; foto/nome abrem só o e-mail e o Sair
-    const footer = screen.getByRole('navigation', { name: 'Navegação' })
-    for (const item of ['Início', 'Minhas pastas', 'Meus cadernos', 'Favoritos', "PDF's"]) {
-      expect(within(footer).getByRole('link', { name: item })).toBeInTheDocument()
-    }
+    // foto/nome abrem o submenu com e-mail, as listas e o Sair
     await userEvent.click(screen.getByRole('button', { name: 'Menu de Pessoa Teste' }))
     expect(screen.getByText('pessoa@exemplo.com')).toBeInTheDocument()
-    expect(screen.queryByRole('menuitem', { name: 'Minhas pastas' })).not.toBeInTheDocument()
+    for (const item of ['Início', 'Minhas pastas', 'Meus cadernos', "PDF's"]) {
+      expect(screen.getByRole('menuitem', { name: item })).toBeInTheDocument()
+    }
     await userEvent.click(screen.getByRole('menuitem', { name: 'Sair' }))
     expect(auth.signOut).toHaveBeenCalled()
     expect(await screen.findByRole('button', { name: /entrar com google/i })).toBeInTheDocument()
@@ -185,11 +183,11 @@ describe('pastas (modo local de desenvolvimento)', () => {
     await u.click(screen.getByRole('button', { name: 'Excluir pasta' }))
     expect(await screen.findByRole('heading', { level: 3, name: 'Direito' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 3, name: 'Português' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { level: 2, name: 'Pastas' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Pastas')).not.toBeInTheDocument()
   })
 })
 
-describe('rodapé: Minhas pastas | Meus cadernos | PDF\'s', () => {
+describe('menu do perfil: Minhas pastas | Meus cadernos | PDF\'s', () => {
   it('cada lista mostra só o seu tipo, e a página inicial continua igual', async () => {
     const u = userEvent.setup()
     // dados prontos: 1 pasta com 1 caderno, 1 caderno solto e 1 PDF
@@ -204,7 +202,7 @@ describe('rodapé: Minhas pastas | Meus cadernos | PDF\'s', () => {
 
     // página inicial: pasta + itens soltos (Redes fica dentro da pasta)
     expect(await screen.findByRole('heading', { level: 1, name: 'Meus cadernos' })).toBeInTheDocument()
-    expect(await screen.findByRole('heading', { level: 2, name: 'Pastas' })).toBeInTheDocument()
+    expect(await screen.findByText('Pastas')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 3, name: 'Rascunhos' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 3, name: 'Edital' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 3, name: 'Redes' })).not.toBeInTheDocument()
@@ -219,7 +217,8 @@ describe('rodapé: Minhas pastas | Meus cadernos | PDF\'s', () => {
     expect(screen.getByText('1 caderno · 1 PDF')).toBeInTheDocument()
 
     const go = async (item: string) => {
-      await u.click(within(screen.getByRole('navigation', { name: 'Navegação' })).getByRole('link', { name: item }))
+      await u.click(screen.getByRole('button', { name: /^Menu de/ }))
+      await u.click(screen.getByRole('menuitem', { name: item }))
     }
 
     await go('Minhas pastas')
@@ -246,53 +245,7 @@ describe('rodapé: Minhas pastas | Meus cadernos | PDF\'s', () => {
     expect(screen.queryByRole('menuitem', { name: /nova pasta/i })).not.toBeInTheDocument()
 
     await u.click(screen.getByRole('button', { name: 'Voltar para Meus cadernos' }))
-    expect(await screen.findByRole('heading', { level: 2, name: 'Pastas' })).toBeInTheDocument()
-  })
-})
-
-describe('favoritos', () => {
-  it('a estrela favorita vários; o favorito aparece na seção de sempre e em Favoritos', async () => {
-    const u = userEvent.setup()
-    const { createFolder, createNotebook, createPdfNotebook } = await import('../db/repo')
-    const ti = await createFolder('local', 'TI')
-    await createNotebook('local', { title: 'Redes', paper: 'grid', folderId: ti.id })
-    await createNotebook('local', { title: 'Rascunhos', paper: 'plain' })
-    await createNotebook('local', { title: 'Diário', paper: 'plain' })
-    await createPdfNotebook('local', { title: 'Edital', fileName: 'e.pdf', data: new ArrayBuffer(4), pageSizes: [{ width: 1, height: 1 }] })
-    localStorage.setItem('caderno.localMode', '1')
-    renderApp('/', { client: null, localModeAllowed: true })
-
-    await screen.findByRole('heading', { level: 3, name: 'Rascunhos' })
-    expect(screen.queryByRole('region', { name: 'Favoritos' })).not.toBeInTheDocument()
-
-    await u.click(screen.getByRole('button', { name: 'Favoritar Rascunhos' }))
-    await u.click(screen.getByRole('button', { name: 'Favoritar Edital' }))
-
-    // aparece em Favoritos e continua na seção de sempre
-    const favs = await screen.findByRole('region', { name: 'Favoritos' })
-    expect(await within(favs).findByRole('heading', { level: 3, name: 'Edital' })).toBeInTheDocument()
-    expect(within(favs).getByRole('heading', { level: 3, name: 'Rascunhos' })).toBeInTheDocument()
-    expect(within(favs).queryByRole('heading', { level: 3, name: 'Diário' })).not.toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'Cadernos' })).getByRole('heading', { level: 3, name: 'Rascunhos' })).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: "PDF's" })).getByRole('heading', { level: 3, name: 'Edital' })).toBeInTheDocument()
-    expect(within(favs).getByRole('button', { name: 'Tirar Rascunhos dos favoritos' })).toHaveAttribute('aria-pressed', 'true')
-
-    // caderno dentro de pasta: favorita pela lista "Meus cadernos" e aparece em Favoritos no rodapé
-    const nav = () => within(screen.getByRole('navigation', { name: 'Navegação' }))
-    await u.click(nav().getByRole('link', { name: 'Meus cadernos' }))
-    await u.click(await screen.findByRole('button', { name: 'Favoritar Redes' }))
-    await u.click(nav().getByRole('link', { name: 'Favoritos' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Favoritos' })).toBeInTheDocument()
-    for (const t of ['Redes', 'Rascunhos', 'Edital']) {
-      expect(await screen.findByRole('heading', { level: 3, name: t })).toBeInTheDocument()
-    }
-    expect(screen.queryByRole('heading', { level: 3, name: 'Diário' })).not.toBeInTheDocument()
-
-    // tirar a estrela remove só de Favoritos
-    await u.click(screen.getByRole('button', { name: 'Tirar Redes dos favoritos' }))
-    await vi.waitFor(() => expect(screen.queryByRole('heading', { level: 3, name: 'Redes' })).not.toBeInTheDocument())
-    await u.click(nav().getByRole('link', { name: 'Meus cadernos' }))
-    expect(await screen.findByRole('heading', { level: 3, name: 'Redes' })).toBeInTheDocument()
+    expect(await screen.findByText('Pastas')).toBeInTheDocument()
   })
 })
 

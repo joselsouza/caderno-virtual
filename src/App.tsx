@@ -19,7 +19,6 @@ export function AppRoutes() {
       <Route path="/pasta/:folderId" element={<ProtectedRoute><LibraryPage /></ProtectedRoute>} />
       <Route path="/pastas" element={<ProtectedRoute><LibraryPage key="folders" view="folders" /></ProtectedRoute>} />
       <Route path="/cadernos" element={<ProtectedRoute><LibraryPage key="notebooks" view="notebooks" /></ProtectedRoute>} />
-      <Route path="/favoritos" element={<ProtectedRoute><LibraryPage key="favorites" view="favorites" /></ProtectedRoute>} />
       <Route path="/pdfs" element={<ProtectedRoute><LibraryPage key="pdfs" view="pdfs" /></ProtectedRoute>} />
       <Route path="/caderno/:id" element={<ProtectedRoute><NotebookPage /></ProtectedRoute>} />
       <Route path="*" element={<Navigate to="/" replace />} />

@@ -65,13 +65,6 @@ describe('mapeamento', () => {
     expect(notebookToRow(nb).cover_color).toBe('#2f5d50')
     expect(rowToNotebook(notebookToRow(nb))).toEqual({ ...nb, dirty: 0 })
   })
-  it('a estrela vai e volta do servidor; caderno antigo sem o campo fica sem estrela', async () => {
-    const nb = await createNotebook('u1', { title: 'A', paper: 'grid' })
-    expect(notebookToRow({ ...nb, favorite: true }).favorite).toBe(true)
-    expect(rowToNotebook(notebookToRow({ ...nb, favorite: true })).favorite).toBe(true)
-    const { favorite: _, ...antigo } = nb
-    expect(notebookToRow(antigo).favorite).toBe(false)
-  })
   it('alteração local pendente só perde para versão remota mais nova', () => {
     expect(shouldApplyRemote(undefined, 1)).toBe(true)
     expect(shouldApplyRemote({ dirty: 0, updatedAt: 10 }, 5)).toBe(true)

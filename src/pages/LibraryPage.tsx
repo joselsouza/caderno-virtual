@@ -4,10 +4,9 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useAuth } from '../auth/context'
 import {
   createFolder, createNotebook, createPdfNotebook, deleteFolder, deleteNotebook, getPdfData, listFolders, listNotebooks,
-  moveNotebook, renameFolder, setFavorite, updateNotebook,
+  moveNotebook, renameFolder, updateNotebook,
 } from '../db/repo'
 import type { Folder, Notebook, PaperType } from '../db/types'
-import { BottomNav } from '../components/BottomNav'
 import { Icon } from '../components/Icon'
 import { Logo } from '../components/Logo'
 import { COVER_COLORS, coverName, isLightColor, normalizeCover } from '../lib/covers'
@@ -301,13 +300,12 @@ function FolderCard({ folder, count, onOpen, onRename, onDelete }: {
   )
 }
 
-function NotebookCard({ notebook, folderName, onOpen, onEdit, onMove, onDelete, onToggleFavorite }: {
+function NotebookCard({ notebook, folderName, onOpen, onEdit, onMove, onDelete }: {
   notebook: Notebook
   /** Nas listas gerais (Meus cadernos / PDF's), mostra em qual pasta o caderno está. */
   folderName?: string | null
-  onOpen: () => void; onEdit: () => void; onMove: () => void; onDelete: () => void; onToggleFavorite: () => void
+  onOpen: () => void; onEdit: () => void; onMove: () => void; onDelete: () => void
 }) {
-  const fav = notebook.favorite === true
   const [menu, setMenu] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useClickOutside(ref, menu, () => setMenu(false))
@@ -327,16 +325,9 @@ function NotebookCard({ notebook, folderName, onOpen, onEdit, onMove, onDelete, 
             {dateFmt.format(notebook.updatedAt)}
           </p>
         </div>
-        <div className="card-buttons">
-          <button className={`icon-btn star-btn${fav ? ' on' : ''}`} onClick={onToggleFavorite} aria-pressed={fav}
-            aria-label={fav ? `Tirar ${notebook.title} dos favoritos` : `Favoritar ${notebook.title}`}
-            title={fav ? 'Tirar dos favoritos' : 'Favoritar'}>
-            <Icon name="star" size={20} filled={fav} />
-          </button>
-          <button className="icon-btn" onClick={() => setMenu((m) => !m)} aria-label="Opções do caderno" aria-expanded={menu}>
-            <Icon name="more" />
-          </button>
-        </div>
+        <button className="icon-btn" onClick={() => setMenu((m) => !m)} aria-label="Opções do caderno" aria-expanded={menu}>
+          <Icon name="more" />
+        </button>
       </div>
       {menu && (
         <div className="menu card-menu" role="menu">
@@ -379,13 +370,12 @@ function MoveForm({ notebook, folders, onSubmit, onCancel }: {
   )
 }
 
-/** home: página inicial (favoritos + pastas + cadernos soltos) · folders/notebooks/favorites/pdfs: listas do rodapé. */
-export type LibraryView = 'home' | 'folders' | 'notebooks' | 'favorites' | 'pdfs'
+/** home: página inicial (pastas + cadernos soltos) · folders/notebooks/pdfs: listas do menu do perfil. */
+export type LibraryView = 'home' | 'folders' | 'notebooks' | 'pdfs'
 
 const VIEW_TITLES: Record<Exclude<LibraryView, 'home'>, string> = {
   folders: 'Minhas pastas',
   notebooks: 'Meus cadernos',
-  favorites: 'Favoritos',
   pdfs: "PDF's",
 }
 
@@ -413,7 +403,6 @@ export function LibraryPage({ view = 'home' }: { view?: LibraryView }) {
   const notebooks = allNotebooks?.filter((n) =>
     listView === 'notebooks' ? n.kind === 'notebook'
       : listView === 'pdfs' ? n.kind === 'pdf'
-        : listView === 'favorites' ? n.favorite === true
         : listView === 'folders' ? false
           : folderOf(n) === folderId,
   )
@@ -472,11 +461,8 @@ export function LibraryPage({ view = 'home' }: { view?: LibraryView }) {
     navigate(`/caderno/${nb.id}`)
   }
 
-  const isHome = view === 'home' && !folderId
-  const showFolders = (isHome || view === 'folders') && (folders?.length ?? 0) > 0
-  // Na página inicial, os favoritos (de qualquer pasta) aparecem no topo e continuam na seção de sempre.
-  const favorites = isHome ? (allNotebooks ?? []).filter((n) => n.favorite === true) : []
-  const empty = !loading && (notebooks?.length ?? 0) === 0 && !showFolders && favorites.length === 0
+  const showFolders = ((view === 'home' && !folderId) || view === 'folders') && (folders?.length ?? 0) > 0
+  const empty = !loading && (notebooks?.length ?? 0) === 0 && !showFolders
   // No painel principal e nas pastas, PDFs ficam em "PDF's", separados dos cadernos.
   const sections = listView
     ? [{ title: VIEW_TITLES[listView], items: notebooks ?? [] }].filter((s) => s.items.length)
@@ -485,20 +471,7 @@ export function LibraryPage({ view = 'home' }: { view?: LibraryView }) {
         { title: "PDF's", items: (notebooks ?? []).filter((n) => n.kind === 'pdf') },
       ].filter((s) => s.items.length)
   // títulos só quando há mais de um grupo na tela
-  const showTitles = !listView && sections.length + (showFolders ? 1 : 0) + (favorites.length ? 1 : 0) > 1
-
-  const card = (nb: Notebook, withFolder: boolean) => (
-    <NotebookCard
-      key={nb.id}
-      notebook={nb}
-      folderName={withFolder ? folderName(nb) : null}
-      onOpen={() => navigate(`/caderno/${nb.id}`)}
-      onEdit={() => setDialog({ kind: 'edit', notebook: nb })}
-      onMove={() => setDialog({ kind: 'move', notebook: nb })}
-      onDelete={() => setDialog({ kind: 'delete', notebook: nb })}
-      onToggleFavorite={() => { setFavorite(nb.id, !nb.favorite).catch((e) => console.error('Não foi possível favoritar:', e)) }}
-    />
-  )
+  const showTitles = !listView && sections.length + (showFolders ? 1 : 0) > 1
 
   return (
     <div className="library">
@@ -523,7 +496,7 @@ export function LibraryPage({ view = 'home' }: { view?: LibraryView }) {
         </div>
         <div className="library-actions">
           <SyncBadge />
-          {view !== 'favorites' && <div className="new-menu" ref={newRef}>
+          <div className="new-menu" ref={newRef}>
             <button className="btn primary" onClick={() => setNewMenu((m) => !m)} aria-expanded={newMenu} disabled={importing}>
               <Icon name="plus" size={18} /> {importing ? 'Abrindo PDF…' : 'Novo'}
             </button>
@@ -551,7 +524,7 @@ export function LibraryPage({ view = 'home' }: { view?: LibraryView }) {
                 )}
               </div>
             )}
-          </div>}
+          </div>
           <ProfileMenu />
         </div>
       </header>
@@ -573,13 +546,8 @@ export function LibraryPage({ view = 'home' }: { view?: LibraryView }) {
         <p className="muted pad">Carregando…</p>
       ) : empty ? (
         <div className="empty-state">
-          <Icon name={folderId || view === 'folders' ? 'folder' : view === 'pdfs' ? 'file' : view === 'favorites' ? 'star' : 'book'} size={40} />
-          {view === 'favorites' ? (
-            <>
-              <p>Nenhum favorito ainda.</p>
-              <p className="muted">Toque na <strong>estrela</strong> ao lado de um caderno ou PDF para guardá-lo aqui.</p>
-            </>
-          ) : view === 'folders' ? (
+          <Icon name={folderId || view === 'folders' ? 'folder' : view === 'pdfs' ? 'file' : 'book'} size={40} />
+          {view === 'folders' ? (
             <>
               <p>Nenhuma pasta ainda.</p>
               <p className="muted">Toque em <strong>+ Novo → Nova pasta</strong> para organizar seus cadernos (ex.: Concurso Público, TI).</p>
@@ -608,15 +576,9 @@ export function LibraryPage({ view = 'home' }: { view?: LibraryView }) {
         </div>
       ) : (
         <>
-          {favorites.length > 0 && (
-            <section aria-label="Favoritos">
-              {showTitles && <h2 className="section-title">Favoritos</h2>}
-              <div className="grid">{favorites.map((nb) => card(nb, true))}</div>
-            </section>
-          )}
           {showFolders && (
             <section aria-label="Pastas">
-              {view === 'home' && showTitles && <h2 className="section-title">Pastas</h2>}
+              {view === 'home' && sections.length > 0 && <h2 className="section-title">Pastas</h2>}
               <div className="grid">
                 {folders!.map((f) => (
                   <FolderCard
@@ -634,7 +596,19 @@ export function LibraryPage({ view = 'home' }: { view?: LibraryView }) {
           {sections.map((sec) => (
             <section key={sec.title} aria-label={sec.title}>
               {showTitles && <h2 className="section-title">{sec.title}</h2>}
-              <div className="grid">{sec.items.map((nb) => card(nb, !!listView))}</div>
+              <div className="grid">
+                {sec.items.map((nb) => (
+                  <NotebookCard
+                    key={nb.id}
+                    notebook={nb}
+                    folderName={listView ? folderName(nb) : null}
+                    onOpen={() => navigate(`/caderno/${nb.id}`)}
+                    onEdit={() => setDialog({ kind: 'edit', notebook: nb })}
+                    onMove={() => setDialog({ kind: 'move', notebook: nb })}
+                    onDelete={() => setDialog({ kind: 'delete', notebook: nb })}
+                  />
+                ))}
+              </div>
             </section>
           ))}
         </>
@@ -756,7 +730,6 @@ export function LibraryPage({ view = 'home' }: { view?: LibraryView }) {
           </div>
         </Modal>
       )}
-      <BottomNav />
     </div>
   )
 }

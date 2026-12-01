@@ -7,7 +7,7 @@ export interface FolderRow {
 }
 export interface NotebookRow {
   id: string; user_id: string; title: string; kind: Notebook['kind']; paper: Notebook['paper']
-  cover_color: string | null; folder_id: string | null; pdf_id: string | null; favorite: boolean; created_at: number; updated_at: number; deleted: boolean
+  cover_color: string | null; folder_id: string | null; pdf_id: string | null; created_at: number; updated_at: number; deleted: boolean
   server_updated_at?: string
 }
 export interface PageRow {
@@ -30,12 +30,10 @@ export const rowToFolder = (r: FolderRow): Folder => ({
 
 export const notebookToRow = (n: Notebook): NotebookRow => ({
   id: n.id, user_id: n.userId, title: n.title, kind: n.kind, paper: n.paper, cover_color: n.cover ?? null, folder_id: n.folderId ?? null, pdf_id: n.pdfId,
-  favorite: n.favorite === true,
   created_at: n.createdAt, updated_at: n.updatedAt, deleted: n.deleted === 1,
 })
 export const rowToNotebook = (r: NotebookRow): Notebook => ({
   id: r.id, userId: r.user_id, title: r.title, kind: r.kind, paper: r.paper, cover: r.cover_color ?? null, folderId: r.folder_id ?? null, pdfId: r.pdf_id,
-  favorite: r.favorite === true,
   createdAt: Number(r.created_at), updatedAt: Number(r.updated_at), deleted: r.deleted ? 1 : 0, dirty: 0,
 })
 

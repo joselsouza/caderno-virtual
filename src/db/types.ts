@@ -27,8 +27,6 @@ export interface Notebook extends SyncFields {
   /** Cor da capa (#rrggbb); null em PDFs. Cadernos antigos podem não ter o campo. */
   cover?: string | null
   pdfId: string | null
-  /** Marcado com a estrela: aparece também em Favoritos. Cadernos antigos podem não ter o campo. */
-  favorite?: boolean
 }
 
 /** Dimensões em pontos tipográficos (1pt = 1/72 pol). A4 = 595 × 842. */

@@ -71,11 +71,6 @@ export async function moveNotebook(id: string, folderId: string | null): Promise
 
 /* ---------- Cadernos ---------- */
 
-/** Liga/desliga a estrela. Muda o updatedAt para a escolha vencer na sincronização. */
-export async function setFavorite(id: string, favorite: boolean): Promise<void> {
-  await db.notebooks.update(id, { favorite, dirty: 1, updatedAt: now() })
-}
-
 /** Todos os cadernos do usuário (qualquer pasta), mais recentes primeiro. */
 export async function listNotebooks(userId: string): Promise<Notebook[]> {
   const rows = await db.notebooks.where('userId').equals(userId).toArray()
@@ -100,7 +95,6 @@ export async function createNotebook(
     paper: input.paper,
     cover: normalizeCover(input.cover),
     pdfId: null,
-    favorite: false,
   }
   const page = makePage(userId, notebook.id, 0, A4, input.paper, null)
   await db.transaction('rw', db.notebooks, db.pages, async () => {
@@ -138,7 +132,6 @@ export async function createPdfNotebook(
     paper: 'plain',
     cover: kind === 'notebook' ? normalizeCover(input.cover) : null,
     pdfId,
-    favorite: false,
   }
   const pages = input.pageSizes.map((size, i) => makePage(userId, notebook.id, i, size, 'plain', i))
   await db.transaction('rw', db.notebooks, db.pages, db.pdfs, async () => {
