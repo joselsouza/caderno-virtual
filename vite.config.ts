@@ -58,6 +58,8 @@ export default defineConfig(({ command, mode }) => {
         globPatterns: ['**/*.{js,mjs,css,html,svg,png,ico,woff2}'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: '/index.html',
+        // volta do login do Google (?code=…): busca o index.html na rede, nunca uma cópia velha do aparelho
+        navigateFallbackDenylist: [/[?&]code=/],
         cleanupOutdatedCaches: true,
       },
     }),

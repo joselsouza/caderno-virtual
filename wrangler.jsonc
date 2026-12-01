@@ -3,9 +3,13 @@
 {
   "name": "meucaderno",
   "compatibility_date": "2026-11-27",
+  // worker só para /assets/*: asset que não existe volta 404 (e não o index.html com cache de 1 ano)
+  "main": "./worker/index.ts",
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/assets/*"]
   },
   // Domínio próprio (o Cloudflare cria o DNS e o certificado HTTPS)
   "routes": [{ "pattern": "meucaderno.joseluisneto.com.br", "custom_domain": true }],

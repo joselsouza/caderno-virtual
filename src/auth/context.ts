@@ -13,6 +13,8 @@ export interface AuthValue {
   status: 'loading' | 'signedIn' | 'signedOut'
   user: AppUser | null
   mode: AuthMode
+  /** Mensagem da última tentativa de login que não deu certo (ex.: volta do Google que não confirmou). */
+  loginError: string | null
   signInWithGoogle: () => Promise<void>
   signInLocal: () => void
   signOut: () => Promise<void>

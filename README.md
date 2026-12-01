@@ -130,6 +130,13 @@ O endereço `https://meucaderno.joselsouza2.workers.dev` continua ativo (`worker
 
 `public/_headers` deixa o `sw.js` sem cache (para as atualizações do PWA chegarem) e `/assets` em cache longo;
 `not_found_handling: "single-page-application"` faz `/pasta/…` e `/caderno/…` abrirem o app.
+O `worker/index.ts` atende só `/assets/*` (`run_worker_first`): arquivo de asset que não existe (ex.: hash de uma
+versão antiga) volta **404 sem cache**, em vez do `index.html` com cache de 1 ano (isso deixava a tela branca).
+O `index.html` traz um "Carregando…" estático e uma rede de segurança: se o JavaScript do app não carregar ou o
+app não montar em 20 s, limpa o service worker/cache e recarrega uma vez; depois, mostra "Recarregar".
+
+**Se a tela branca voltar:** DevTools (⌥⌘I) → Console e Network com "Preserve log" → reproduzir. As etapas do login
+aparecem no Console como `[meuCaderno/login]` e as falhas de inicialização como `[meuCaderno]`.
 
 ## Como funciona
 

@@ -15,7 +15,7 @@ function GoogleLogo() {
 }
 
 export function LoginPage() {
-  const { status, mode, signInWithGoogle, signInLocal } = useAuth()
+  const { status, mode, loginError, signInWithGoogle, signInLocal } = useAuth()
   const location = useLocation()
   const [busy, setBusy] = useState(false)
   const from = (location.state as { from?: string } | null)?.from ?? '/'
@@ -38,6 +38,7 @@ export function LoginPage() {
         <div className="login-logo"><Logo size={72} title="meuCaderno" /></div>
         <h1>meuCaderno</h1>
         <p className="muted">Seus cadernos e PDFs anotados, no iPad e no navegador.</p>
+        {loginError && <p className="login-error" role="alert">{loginError}</p>}
 
         <button className="btn-google" onClick={handleGoogle} disabled={busy || mode !== 'supabase'}>
           <GoogleLogo />

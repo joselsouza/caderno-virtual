@@ -323,3 +323,44 @@ describe('importar caderno: somente PDF', () => {
     expect(importar).toBeEnabled()
   })
 })
+
+describe('volta do Google (?code=) nunca deixa tela branca', () => {
+  function renderCallback(client: SupabaseClient, loginTimeoutMs: number) {
+    window.history.replaceState(null, '', '/?code=codigo-teste')
+    return render(
+      <MemoryRouter initialEntries={['/?code=codigo-teste']}>
+        <AuthProvider client={client} localModeAllowed={false} loginTimeoutMs={loginTimeoutMs}>
+          <AppRoutes />
+        </AuthProvider>
+      </MemoryRouter>,
+    )
+  }
+
+  it('confirmação do login que não responde: depois do prazo, tela de login com aviso e URL sem ?code=', async () => {
+    const { client, auth } = fakeAuthClient(null)
+    auth.getSession.mockReturnValue(new Promise(() => {}))
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+    renderCallback(client, 50)
+    expect(screen.getByRole('status')).toHaveTextContent('Carregando…')
+    expect(await screen.findByRole('alert')).toHaveTextContent(/não foi possível concluir o login/i)
+    expect(screen.getByRole('button', { name: /entrar com google/i })).toBeEnabled()
+    expect(window.location.search).toBe('')
+    err.mockRestore()
+  })
+
+  it('código inválido ou já usado: tela de login com aviso e URL sem ?code=', async () => {
+    const { client } = fakeAuthClient(null)
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+    renderCallback(client, 10_000)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/não foi possível concluir o login/i)
+    expect(window.location.search).toBe('')
+    err.mockRestore()
+  })
+
+  it('troca bem-sucedida: entra direto, sem aviso', async () => {
+    const { client } = fakeAuthClient(session)
+    renderCallback(client, 10_000)
+    expect(await screen.findByText('Meus cadernos')).toBeInTheDocument()
+    expect(screen.queryByText(/não foi possível concluir/i)).not.toBeInTheDocument()
+  })
+})

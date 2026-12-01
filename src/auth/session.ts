@@ -31,3 +31,32 @@ export function writeLocalFlag(on: boolean) {
     /* armazenamento indisponível: o modo local só dura a sessão */
   }
 }
+
+/** Volta do Google (PKCE): a URL traz ?code=… até o supabase-js trocar o código pela sessão. */
+export function hasAuthCodeInUrl(): boolean {
+  try {
+    return new URL(window.location.href).searchParams.has('code')
+  } catch {
+    return false
+  }
+}
+
+/** Tira ?code= (e o flow id) da URL e de um caminho "from", para um recarregamento não tentar o código de novo. */
+export function stripAuthCode(pathWithSearch: string): string {
+  const url = new URL(pathWithSearch, 'http://x')
+  url.searchParams.delete('code')
+  url.searchParams.delete('sb_flow_id')
+  return url.pathname + url.search + url.hash
+}
+
+export function clearAuthCodeFromUrl() {
+  try {
+    const clean = stripAuthCode(window.location.pathname + window.location.search + window.location.hash)
+    window.history.replaceState(window.history.state, '', clean)
+  } catch {
+    /* sem history: ignora */
+  }
+}
+
+/** Log das etapas do login (aparece no Console do DevTools, para diagnóstico). */
+export const authLog = (...args: unknown[]) => console.info('[meuCaderno/login]', ...args)
