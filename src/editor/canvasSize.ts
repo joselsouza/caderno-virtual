@@ -1,4 +1,4 @@
-export const MAX_CANVAS_PIXELS = 16_000_000
+const MAX_CANVAS_PIXELS = 16_000_000
 
 export function renderScale(width: number, height: number, zoom: number, dpr: number): number {
   const wanted = zoom * dpr

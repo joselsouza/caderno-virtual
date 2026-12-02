@@ -1,7 +1,7 @@
 import type { PaperType } from '../db/types'
 
 export const PAPER_COLOR = '#FBF5E1'
-export const GRID_COLOR = 'rgba(92, 122, 160, 0.30)'
+const GRID_COLOR = 'rgba(92, 122, 160, 0.30)'
 export const GRID_SPACING = (5 / 25.4) * 72
 
 export function gridLines(width: number, height: number, spacing = GRID_SPACING) {

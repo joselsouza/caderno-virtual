@@ -10,13 +10,13 @@ import { TEXT_LINE_HEIGHT, TEXT_PADDING } from '../editor/geometry'
 
 type Matrix = [number, number, number, number, number, number]
 
-export function hexToRgb(hex: string) {
+function hexToRgb(hex: string) {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim())
   const n = m ? parseInt(m[1], 16) : 0
   return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255)
 }
 
-export function viewportToPdfMatrix(box: { x: number; y: number; width: number; height: number }, rotation: number): Matrix {
+function viewportToPdfMatrix(box: { x: number; y: number; width: number; height: number }, rotation: number): Matrix {
   const { x: x0, y: y0, width: w, height: h } = box
   switch (((rotation % 360) + 360) % 360) {
     case 90: return [0, 1, 1, 0, x0, y0]
@@ -26,7 +26,7 @@ export function viewportToPdfMatrix(box: { x: number; y: number; width: number; 
   }
 }
 
-export function wrapText(text: string, maxWidth: number, measure: (s: string) => number): string[] {
+function wrapText(text: string, maxWidth: number, measure: (s: string) => number): string[] {
   const lines: string[] = []
   for (const paragraph of text.split('\n')) {
     let line = ''
@@ -51,7 +51,7 @@ export function wrapText(text: string, maxWidth: number, measure: (s: string) =>
   return lines
 }
 
-export interface GlyphImage {
+interface GlyphImage {
   png: Uint8Array
   advance: number
   width: number
@@ -66,7 +66,7 @@ const graphemes = (text: string): string[] =>
     ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text), (s) => s.segment)
     : Array.from(text)
 
-export function splitRuns(text: string, encodable: (g: string) => boolean): { text: string; glyph: boolean }[] {
+function splitRuns(text: string, encodable: (g: string) => boolean): { text: string; glyph: boolean }[] {
   const runs: { text: string; glyph: boolean }[] = []
   for (const g of graphemes(text)) {
     const glyph = !encodable(g)
@@ -180,7 +180,7 @@ function paperOps(page: Page, ctx: Ctx): PDFOperator[] {
   return ops
 }
 
-export interface ExportInput {
+interface ExportInput {
   notebook: Notebook
   pages: Page[]
   elements: Record<string, PageElement[]>

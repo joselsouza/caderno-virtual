@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-export type SyncStatus = 'idle' | 'syncing' | 'error' | 'offline'
+type SyncStatus = 'idle' | 'syncing' | 'error' | 'offline'
 
 interface SyncState {
   status: SyncStatus

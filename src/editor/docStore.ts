@@ -3,7 +3,7 @@ import { addPage, deletePage, getNotebook, listElements, listPages, saveElements
 import type { ElementData, Notebook, Page, PageElement } from '../db/types'
 import { newId } from '../lib/id'
 
-export interface Change { before: PageElement | null; after: PageElement | null }
+interface Change { before: PageElement | null; after: PageElement | null }
 
 const MAX_HISTORY = 200
 
@@ -30,7 +30,7 @@ function groupByPage(list: PageElement[]): Record<string, PageElement[]> {
   return out
 }
 
-export function applyChanges(
+function applyChanges(
   elements: Record<string, PageElement[]>,
   changes: Change[],
   direction: 'forward' | 'back',

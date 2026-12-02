@@ -9,12 +9,11 @@ const INTERVAL_MS = 30_000
 const RETRY_MS = 5_000
 
 export function useAutoSync() {
-  const { user, mode } = useAuth()
-  const userId = mode === 'supabase' ? user?.id : undefined
+  const { user } = useAuth()
+  const userId = user?.id
 
   useEffect(() => {
-    if (!supabase || !userId) return
-    const client = supabase
+    if (!userId) return
     let running = false
     let cancelled = false
     let retryTimer = 0
@@ -27,7 +26,7 @@ export function useAutoSync() {
       running = true
       set({ status: 'syncing' })
       try {
-        await syncNow(client, userId)
+        await syncNow(supabase, userId)
         if (!cancelled) set({ status: 'idle', lastSyncedAt: Date.now(), error: null })
       } catch (e) {
         if (cancelled) return

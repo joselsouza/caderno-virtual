@@ -1,21 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { isAuthRetryableFetchError, type Session, type SupabaseClient } from '@supabase/supabase-js'
-import { supabase as defaultClient } from '../lib/supabase'
-import { allowLocalMode } from '../lib/env'
+import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js'
+import { supabase as client } from '../lib/supabase'
 import { AuthContext, type AppUser, type AuthValue } from './context'
 import {
-  authLog, clearAuthCodeFromUrl, hasAuthCodeInUrl, LOCAL_USER, readLocalFlag, userFromSession, writeLocalFlag,
+  authLog, clearAuthCodeFromUrl, hasAuthCodeInUrl, userFromSession,
 } from './session'
 
 const OFFLINE_RETRY_MS = 30_000
 const OFFLINE_GRACE_MS = 1500
-export const LOGIN_TIMEOUT_MS = 10_000
-export const LOGIN_FAILED_MESSAGE = 'Não foi possível concluir o login. Tente entrar de novo.'
+const LOGIN_TIMEOUT_MS = 10_000
+const LOGIN_FAILED_MESSAGE = 'Não foi possível concluir o login. Tente entrar de novo.'
 
-const storageKeyOf = (client: SupabaseClient) => (client.auth as unknown as { storageKey?: string }).storageKey
+const storageKeyOf = () => (client.auth as unknown as { storageKey?: string }).storageKey
 
-function readStoredSession(client: SupabaseClient): Session | null {
-  const key = storageKeyOf(client)
+function readStoredSession(): Session | null {
+  const key = storageKeyOf()
   if (!key) return null
   try {
     const raw = localStorage.getItem(key)
@@ -28,8 +27,8 @@ function readStoredSession(client: SupabaseClient): Session | null {
   }
 }
 
-function clearStoredSession(client: SupabaseClient) {
-  const key = storageKeyOf(client)
+function clearStoredSession() {
+  const key = storageKeyOf()
   if (!key) return
   try {
     for (const k of Object.keys(localStorage)) if (k === key || k.startsWith(`${key}-`)) localStorage.removeItem(k)
@@ -37,24 +36,14 @@ function clearStoredSession(client: SupabaseClient) {
   }
 }
 
-interface Props {
-  children: ReactNode
-  client?: SupabaseClient | null
-  localModeAllowed?: boolean
-  loginTimeoutMs?: number
-}
-
-export function AuthProvider({ children, client = defaultClient, localModeAllowed = allowLocalMode, loginTimeoutMs = LOGIN_TIMEOUT_MS }: Props) {
-  const initialLocal = !client && localModeAllowed && readLocalFlag()
-  const [status, setStatus] = useState<AuthValue['status']>(client ? 'loading' : initialLocal ? 'signedIn' : 'signedOut')
-  const [user, setUser] = useState<AppUser | null>(initialLocal ? LOCAL_USER : null)
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [status, setStatus] = useState<AuthValue['status']>('loading')
+  const [user, setUser] = useState<AppUser | null>(null)
   const [loginError, setLoginError] = useState<string | null>(null)
-  const mode: AuthValue['mode'] = client ? 'supabase' : localModeAllowed ? 'local' : 'unconfigured'
   const offlineRef = useRef(false)
   const signedOutRef = useRef(false)
 
   useEffect(() => {
-    if (!client) return
     let active = true
     const apply = (session: Session | null) => {
       if (!active) return
@@ -66,7 +55,7 @@ export function AuthProvider({ children, client = defaultClient, localModeAllowe
     }
 
     const resolve = async () => {
-      const stored = readStoredSession(client)
+      const stored = readStoredSession()
       const enterOffline = () => {
         if (!active || !stored || signedOutRef.current) return
         offlineRef.current = true
@@ -83,11 +72,11 @@ export function AuthProvider({ children, client = defaultClient, localModeAllowe
       const started = Date.now()
       let limit = 0
       try {
-        const timedOut = new Promise<'timeout'>((r) => { limit = window.setTimeout(() => r('timeout'), loginTimeoutMs) })
+        const timedOut = new Promise<'timeout'>((r) => { limit = window.setTimeout(() => r('timeout'), LOGIN_TIMEOUT_MS) })
         const result = await Promise.race([client.auth.getSession(), timedOut])
         if (!active || signedOutRef.current) return
         if (result === 'timeout') {
-          console.error(`[meuCaderno/login] o login não confirmou em ${loginTimeoutMs / 1000} s`)
+          console.error(`[meuCaderno/login] o login não confirmou em ${LOGIN_TIMEOUT_MS / 1000} s`)
           if (stored) return enterOffline()
           clearAuthCodeFromUrl()
           if (fromGoogle) setLoginError(LOGIN_FAILED_MESSAGE)
@@ -118,7 +107,7 @@ export function AuthProvider({ children, client = defaultClient, localModeAllowe
     resolve()
 
     const { data } = client.auth.onAuthStateChange((event, session) => {
-      if (session && signedOutRef.current) return clearStoredSession(client)
+      if (session && signedOutRef.current) return clearStoredSession()
       if (session) {
         authLog('evento', event)
         return apply(session)
@@ -135,10 +124,9 @@ export function AuthProvider({ children, client = defaultClient, localModeAllowe
       window.removeEventListener('online', retry)
       window.clearInterval(timer)
     }
-  }, [client, loginTimeoutMs])
+  }, [])
 
   const signInWithGoogle = useCallback(async () => {
-    if (!client) throw new Error('Supabase não configurado. Veja o README.')
     setLoginError(null)
     authLog('indo para o Google')
     const { error } = await client.auth.signInWithOAuth({
@@ -146,38 +134,25 @@ export function AuthProvider({ children, client = defaultClient, localModeAllowe
       options: { redirectTo: `${window.location.origin}/` },
     })
     if (error) throw error
-  }, [client])
-
-  const signInLocal = useCallback(() => {
-    if (!localModeAllowed) return
-    writeLocalFlag(true)
-    setUser(LOCAL_USER)
-    setStatus('signedIn')
-  }, [localModeAllowed])
+  }, [])
 
   const signOut = useCallback(async () => {
-    if (client) {
-      signedOutRef.current = true
-      const signOutLocally = () => {
-        clearStoredSession(client)
-        offlineRef.current = false
-        setUser(null)
-        setStatus('signedOut')
-      }
-      if (offlineRef.current || navigator.onLine === false) return signOutLocally()
-      const timeout = new Promise<{ error: Error }>((r) => setTimeout(() => r({ error: new Error('timeout') }), 3000))
-      const { error } = await Promise.race([client.auth.signOut(), timeout])
-      if (error) signOutLocally()
-      return
+    signedOutRef.current = true
+    const signOutLocally = () => {
+      clearStoredSession()
+      offlineRef.current = false
+      setUser(null)
+      setStatus('signedOut')
     }
-    writeLocalFlag(false)
-    setUser(null)
-    setStatus('signedOut')
-  }, [client])
+    if (offlineRef.current || navigator.onLine === false) return signOutLocally()
+    const timeout = new Promise<{ error: Error }>((r) => setTimeout(() => r({ error: new Error('timeout') }), 3000))
+    const { error } = await Promise.race([client.auth.signOut(), timeout])
+    if (error) signOutLocally()
+  }, [])
 
   const value = useMemo<AuthValue>(
-    () => ({ status, user, mode, loginError, signInWithGoogle, signInLocal, signOut }),
-    [status, user, mode, loginError, signInWithGoogle, signInLocal, signOut],
+    () => ({ status, user, loginError, signInWithGoogle, signOut }),
+    [status, user, loginError, signInWithGoogle, signOut],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

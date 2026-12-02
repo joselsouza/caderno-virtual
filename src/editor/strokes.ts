@@ -3,7 +3,7 @@ import type { StrokeData } from '../db/types'
 
 export const HIGHLIGHTER_ALPHA = 0.45
 
-export function strokeOptions(data: StrokeData, complete: boolean): StrokeOptions {
+function strokeOptions(data: StrokeData, complete: boolean): StrokeOptions {
   if (data.tool === 'highlighter') {
     return {
       size: data.size,
@@ -29,7 +29,7 @@ export function strokeOptions(data: StrokeData, complete: boolean): StrokeOption
   }
 }
 
-export function smoothPressure(points: number[][], alpha = 0.2): number[][] {
+function smoothPressure(points: number[][], alpha = 0.2): number[][] {
   if (points.length < 2) return points
   let p = points[0][2] ?? 0.5
   return points.map((pt) => {
@@ -45,7 +45,7 @@ export function strokeOutline(data: StrokeData, complete = true): number[][] {
 
 const avg = (a: number, b: number) => (a + b) / 2
 
-export function outlineToSvgPath(points: number[][]): string {
+function outlineToSvgPath(points: number[][]): string {
   const len = points.length
   if (len < 4) return ''
   let a = points[0]

@@ -5,10 +5,10 @@ import {
   elementToRow, folderToRow, notebookToRow, rowToFolder, pageToRow, rowToElement, rowToNotebook, rowToPage, shouldApplyRemote,
 } from './mapping'
 
-export const PDF_BUCKET = 'pdfs'
+const PDF_BUCKET = 'pdfs'
 const PAGE_SIZE = 500
 
-export const pdfPath = (userId: string, pdfId: string) => `${userId}/${pdfId}.pdf`
+const pdfPath = (userId: string, pdfId: string) => `${userId}/${pdfId}.pdf`
 
 type Syncable = { id: string; userId: string; dirty: 0 | 1; updatedAt: number }
 

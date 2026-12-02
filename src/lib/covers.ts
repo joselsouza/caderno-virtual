@@ -11,7 +11,7 @@ export const COVER_COLORS: { color: string; name: string }[] = [
   { color: '#e7ddc8', name: 'Kraft' },
 ]
 
-export const DEFAULT_COVER = COVER_COLORS[0].color
+const DEFAULT_COVER = COVER_COLORS[0].color
 
 export function coverName(color: string): string {
   return COVER_COLORS.find((c) => c.color === color)?.name ?? 'Cor personalizada'

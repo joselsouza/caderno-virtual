@@ -1,20 +1,20 @@
 import type { ElementData, Folder, Notebook, Page, PageElement } from '../db/types'
 
-export interface FolderRow {
+interface FolderRow {
   id: string; user_id: string; name: string; created_at: number; updated_at: number; deleted: boolean
   server_updated_at?: string
 }
-export interface NotebookRow {
+interface NotebookRow {
   id: string; user_id: string; title: string; kind: Notebook['kind']; paper: Notebook['paper']
   cover_color: string | null; folder_id: string | null; pdf_id: string | null; favorite: boolean; created_at: number; updated_at: number; deleted: boolean
   server_updated_at?: string
 }
-export interface PageRow {
+interface PageRow {
   id: string; user_id: string; notebook_id: string; idx: number; width: number; height: number
   paper: Page['paper']; pdf_page_index: number | null; created_at: number; updated_at: number
   deleted: boolean; server_updated_at?: string
 }
-export interface ElementRow {
+interface ElementRow {
   id: string; user_id: string; notebook_id: string; page_id: string; z: number; data: ElementData
   created_at: number; updated_at: number; deleted: boolean; server_updated_at?: string
 }

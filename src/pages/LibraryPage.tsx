@@ -60,7 +60,7 @@ function CoverArt({ color, size = 'full' }: { color: string; size?: 'full' | 'mi
 }
 
 function PdfCover({ pdfId }: { pdfId: string | null }) {
-  const { user, mode } = useAuth()
+  const { user } = useAuth()
   const ref = useRef<HTMLSpanElement>(null)
   const visible = useInView(ref, '300px 0px')
   const [url, setUrl] = useState<string | null>(null)
@@ -69,11 +69,11 @@ function PdfCover({ pdfId }: { pdfId: string | null }) {
     let alive = true
     pdfCoverUrl(pdfId, async () => {
       const local = await getPdfData(pdfId)
-      if (local || !supabase || mode !== 'supabase' || !user) return local
+      if (local || !user) return local
       return downloadPdf(supabase, user.id, pdfId)
     }).then((u) => { if (alive) setUrl(u) })
     return () => { alive = false }
-  }, [pdfId, visible, url, mode, user])
+  }, [pdfId, visible, url, user])
   return (
     <span ref={ref} className="pdf-cover">
       {url && <img src={url} alt="" draggable={false} />}
@@ -373,7 +373,7 @@ function MoveForm({ notebook, folders, onSubmit, onCancel }: {
   )
 }
 
-export type LibraryView = 'home' | 'folders' | 'notebooks' | 'favorites' | 'pdfs'
+type LibraryView = 'home' | 'folders' | 'notebooks' | 'favorites' | 'pdfs'
 
 const VIEW_TITLES: Record<Exclude<LibraryView, 'home'>, string> = {
   folders: 'Minhas pastas',

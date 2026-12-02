@@ -1,7 +1,7 @@
 export type PaperType = 'plain' | 'grid'
-export type NotebookKind = 'notebook' | 'pdf'
+type NotebookKind = 'notebook' | 'pdf'
 
-export interface SyncFields {
+interface SyncFields {
   userId: string
   createdAt: number
   updatedAt: number
@@ -37,7 +37,7 @@ export interface Page extends SyncFields {
 
 export type Point = [number, number, number]
 
-export type StrokeTool = 'pen' | 'highlighter'
+type StrokeTool = 'pen' | 'highlighter'
 
 export interface StrokeData {
   type: 'stroke'

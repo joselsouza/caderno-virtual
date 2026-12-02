@@ -6,7 +6,7 @@ export type Vec = [number, number]
 export const TEXT_LINE_HEIGHT = 1.35
 export const TEXT_PADDING = 4
 
-export function strokeBounds(data: StrokeData): Rect {
+function strokeBounds(data: StrokeData): Rect {
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
   for (const [x, y] of data.points) {
     if (x < minX) minX = x
@@ -49,7 +49,7 @@ export function rectContains(r: Rect, x: number, y: number, pad = 0): boolean {
   return x >= r.x - pad && x <= r.x + r.width + pad && y >= r.y - pad && y <= r.y + r.height + pad
 }
 
-export function pointInPolygon([x, y]: Vec, poly: Vec[]): boolean {
+function pointInPolygon([x, y]: Vec, poly: Vec[]): boolean {
   let inside = false
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
     const [xi, yi] = poly[i]
@@ -59,7 +59,7 @@ export function pointInPolygon([x, y]: Vec, poly: Vec[]): boolean {
   return inside
 }
 
-export function isElementInLasso(el: PageElement, poly: Vec[]): boolean {
+function isElementInLasso(el: PageElement, poly: Vec[]): boolean {
   if (poly.length < 3) return false
   if (el.data.type === 'text') {
     const b = textBounds(el.data)
@@ -75,14 +75,14 @@ export function isElementInLasso(el: PageElement, poly: Vec[]): boolean {
   return inside / total >= 0.5
 }
 
-export function distanceToSegment([px, py]: Vec, [ax, ay]: Vec, [bx, by]: Vec): number {
+function distanceToSegment([px, py]: Vec, [ax, ay]: Vec, [bx, by]: Vec): number {
   const dx = bx - ax, dy = by - ay
   const len2 = dx * dx + dy * dy
   const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2))
   return Math.hypot(px - (ax + t * dx), py - (ay + t * dy))
 }
 
-export function hitTestStroke(data: StrokeData, x: number, y: number, tolerance: number): boolean {
+function hitTestStroke(data: StrokeData, x: number, y: number, tolerance: number): boolean {
   const reach = data.size / 2 + tolerance
   const pts = data.points
   if (!rectContains(strokeBounds(data), x, y, tolerance)) return false
@@ -93,7 +93,7 @@ export function hitTestStroke(data: StrokeData, x: number, y: number, tolerance:
   return false
 }
 
-export function hitTestElement(el: PageElement, x: number, y: number, tolerance: number): boolean {
+function hitTestElement(el: PageElement, x: number, y: number, tolerance: number): boolean {
   return el.data.type === 'text'
     ? rectContains(textBounds(el.data), x, y, tolerance)
     : hitTestStroke(el.data, x, y, tolerance)
@@ -111,8 +111,8 @@ export function translateElement(el: PageElement, dx: number, dy: number): PageE
   return { ...el, data: { ...el.data, points: el.data.points.map(([x, y, p]) => [x + dx, y + dy, p]) } }
 }
 
-export const MIN_FONT = 8
-export const MAX_FONT = 96
+const MIN_FONT = 8
+const MAX_FONT = 96
 
 export function withFontSize(el: PageElement, delta: number): PageElement {
   if (el.data.type !== 'text') return el
@@ -120,14 +120,14 @@ export function withFontSize(el: PageElement, delta: number): PageElement {
   return { ...el, data: { ...el.data, fontSize } }
 }
 
-export const MIN_TEXT_WIDTH = 40
+const MIN_TEXT_WIDTH = 40
 const MIN_SCALE = 0.1
 const MAX_SCALE = 8
 
 export type Corner = 'nw' | 'ne' | 'sw' | 'se'
 export const CORNERS: Corner[] = ['nw', 'ne', 'sw', 'se']
 
-export function cornerPoint(b: Rect, c: Corner): Vec {
+function cornerPoint(b: Rect, c: Corner): Vec {
   return [c[1] === 'w' ? b.x : b.x + b.width, c[0] === 'n' ? b.y : b.y + b.height]
 }
 
@@ -185,7 +185,7 @@ export function rectFromPoints([x1, y1]: Vec, [x2, y2]: Vec): Rect {
   return { x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1) }
 }
 
-export function rectToPolygon(r: Rect): Vec[] {
+function rectToPolygon(r: Rect): Vec[] {
   return [[r.x, r.y], [r.x + r.width, r.y], [r.x + r.width, r.y + r.height], [r.x, r.y + r.height]]
 }
 
@@ -193,7 +193,7 @@ export function isElementInRect(el: PageElement, r: Rect): boolean {
   return isElementInLasso(el, rectToPolygon(r))
 }
 
-export function densify(points: Point[], maxGap: number): Point[] {
+function densify(points: Point[], maxGap: number): Point[] {
   if (points.length < 2) return points.slice()
   const out: Point[] = [points[0]]
   for (let i = 1; i < points.length; i++) {

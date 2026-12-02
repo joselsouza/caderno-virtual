@@ -35,7 +35,6 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-
 }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 .btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
-.btn-link { background: none; border: 0; color: var(--accent); padding: 8px; text-decoration: underline; }
 .icon-btn {
   display: inline-grid; place-items: center; width: 44px; height: 44px; border: 0;
   border-radius: 10px; background: transparent;

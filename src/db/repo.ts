@@ -3,7 +3,7 @@ import { newId } from '../lib/id'
 import { db } from './db'
 import type { Folder, Notebook, Page, PageElement, PaperType } from './types'
 
-export const A4 = { width: 595.28, height: 841.89 } as const
+const A4 = { width: 595.28, height: 841.89 } as const
 
 const now = () => Date.now()
 
@@ -35,11 +35,6 @@ function makePage(
 export async function listFolders(userId: string): Promise<Folder[]> {
   const rows = await db.folders.where('userId').equals(userId).toArray()
   return rows.filter((f) => !f.deleted).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }))
-}
-
-export async function getFolder(id: string): Promise<Folder | undefined> {
-  const f = await db.folders.get(id)
-  return f && !f.deleted ? f : undefined
 }
 
 export async function createFolder(userId: string, name: string): Promise<Folder> {

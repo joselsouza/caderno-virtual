@@ -1,7 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { Folder, Meta, Notebook, Page, PageElement, PdfFile } from './types'
 
-export class CadernoDB extends Dexie {
+class CadernoDB extends Dexie {
   folders!: EntityTable<Folder, 'id'>
   notebooks!: EntityTable<Notebook, 'id'>
   pages!: EntityTable<Page, 'id'>

@@ -11,7 +11,7 @@ function AutoSync() {
   return null
 }
 
-export function AppRoutes() {
+function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />

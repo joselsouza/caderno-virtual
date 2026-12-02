@@ -13,11 +13,11 @@ export const ERASER_SIZES = [
   { id: 'large', label: 'Grande', size: 30 },
 ] as const
 export const DEFAULT_FONT_SIZE = 18
-export const MIN_ZOOM = 0.5
-export const MAX_ZOOM = 3
+const MIN_ZOOM = 0.5
+const MAX_ZOOM = 3
 
-export interface Selection { pageId: string; ids: string[] }
-export interface TextDraft { pageId: string; x: number; y: number }
+interface Selection { pageId: string; ids: string[] }
+interface TextDraft { pageId: string; x: number; y: number }
 
 interface EditorState {
   tool: Tool
