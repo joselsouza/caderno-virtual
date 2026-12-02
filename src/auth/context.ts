@@ -7,11 +7,15 @@ export interface AppUser {
   avatarUrl: string | null
 }
 
+type AuthMode = 'supabase' | 'local' | 'unconfigured'
+
 export interface AuthValue {
   status: 'loading' | 'signedIn' | 'signedOut'
   user: AppUser | null
+  mode: AuthMode
   loginError: string | null
   signInWithGoogle: () => Promise<void>
+  signInLocal: () => void
   signOut: () => Promise<void>
 }
 

@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { useAuth } from '../auth/context'
 import { describeSyncError } from '../sync/errors'
 import { useSyncStore } from '../sync/syncStore'
 import { Icon } from './Icon'
@@ -8,6 +9,7 @@ const labels = { idle: 'Sincronizado', syncing: 'Sincronizando…', error: 'Erro
 const timeFmt = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' })
 
 export function SyncBadge() {
+  const { mode } = useAuth()
   const status = useSyncStore((s) => s.status)
   const error = useSyncStore((s) => s.error)
   const lastSyncedAt = useSyncStore((s) => s.lastSyncedAt)
@@ -16,6 +18,7 @@ export function SyncBadge() {
   const ref = useRef<HTMLDivElement>(null)
   useClickOutside(ref, open, () => setOpen(false))
 
+  if (mode !== 'supabase') return <span className="sync-badge local">Só neste aparelho</span>
   const problem = (status === 'error' || status === 'offline') && error ? describeSyncError(error) : null
 
   return (

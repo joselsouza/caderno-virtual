@@ -1,6 +1,9 @@
 import type { Session } from '@supabase/supabase-js'
 import type { AppUser } from './context'
 
+const LOCAL_FLAG = 'caderno.localMode'
+export const LOCAL_USER: AppUser = { id: 'local', email: null, name: 'Modo local', avatarUrl: null }
+
 export function userFromSession(session: Session | null): AppUser | null {
   if (!session) return null
   const meta = session.user.user_metadata ?? {}
@@ -9,6 +12,22 @@ export function userFromSession(session: Session | null): AppUser | null {
     email: session.user.email ?? null,
     name: (meta.full_name as string) ?? (meta.name as string) ?? null,
     avatarUrl: (meta.avatar_url as string) ?? (meta.picture as string) ?? null,
+  }
+}
+
+export function readLocalFlag(): boolean {
+  try {
+    return localStorage.getItem(LOCAL_FLAG) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function writeLocalFlag(on: boolean) {
+  try {
+    if (on) localStorage.setItem(LOCAL_FLAG, '1')
+    else localStorage.removeItem(LOCAL_FLAG)
+  } catch {
   }
 }
 

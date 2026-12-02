@@ -47,7 +47,7 @@ function deleteSelection() {
 export function NotebookPage() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
-  const { user } = useAuth()
+  const { user, mode } = useAuth()
   const notebook = useDoc((s) => s.notebook)
   const pages = useDoc((s) => s.pages)
   const status = useDoc((s) => s.status)
@@ -142,7 +142,7 @@ export function NotebookPage() {
     let closer: ((d: PdfDoc) => Promise<void>) | null = null
     ;(async () => {
       let bytes = await getPdfData(pdfId)
-      if (!bytes && user) bytes = await downloadPdf(supabase, user.id, pdfId)
+      if (!bytes && supabase && mode === 'supabase' && user) bytes = await downloadPdf(supabase, user.id, pdfId)
       if (!bytes) throw new Error('O arquivo PDF não está neste aparelho.')
       const pdfjs = await import('../pdf/pdf')
       closer = pdfjs.closePdf
@@ -155,7 +155,7 @@ export function NotebookPage() {
       if (doc && closer) closer(doc)
       setPdf(null)
     }
-  }, [pdfId, user])
+  }, [pdfId, mode, user])
 
   const [exporting, setExporting] = useState(false)
   async function handleExport() {
@@ -166,7 +166,7 @@ export function NotebookPage() {
       let pdfBytes: ArrayBuffer | undefined
       if (nb.pdfId) {
         pdfBytes = await getPdfData(nb.pdfId)
-        if (!pdfBytes && user) pdfBytes = await downloadPdf(supabase, user.id, nb.pdfId)
+        if (!pdfBytes && supabase && mode === 'supabase' && user) pdfBytes = await downloadPdf(supabase, user.id, nb.pdfId)
       }
       const [{ exportNotebookPdf, exportFileName, downloadPdf: save }, { canvasGlyphRenderer }] = await Promise.all([
         import('../pdf/exportPdf'),
