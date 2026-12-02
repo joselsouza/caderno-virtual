@@ -48,7 +48,6 @@ function TextEditor({ initial, style, onDone }: { initial: string; style: React.
     registerTextEditor(finish)
     const t = setTimeout(() => ref.current?.focus(), 0)
     return () => clearTimeout(t)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   return (
