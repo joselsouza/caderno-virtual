@@ -3,7 +3,7 @@ const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 
 export const env = { supabaseUrl: url, supabaseAnonKey: anonKey }
 
-/** Verdadeiro só quando as duas variáveis existem e não são os placeholders do .env.example. */
+/** Verdadeiro só quando as duas variáveis existem e não são os textos de exemplo (SEU-PROJETO / SUA-CHAVE). */
 export const isSupabaseConfigured = Boolean(
   url && anonKey && !url.includes('SEU-PROJETO') && !anonKey.includes('SUA-CHAVE'),
 )
