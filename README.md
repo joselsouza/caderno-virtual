@@ -1,6 +1,6 @@
 # meuCaderno
 
-Caderno digital para escrever à mão no iPad com Apple Pencil, que também funciona no navegador do computador.
+Caderno digital para escrever à mão em diversos dispositivos, que também funciona no navegador do computador.
 
 **Usar agora:** <https://meucaderno.joseluisneto.com.br>
 
@@ -19,11 +19,6 @@ Caderno digital para escrever à mão no iPad com Apple Pencil, que também func
 - **Exporte** qualquer caderno ou PDF anotado como um novo PDF.
 - **Organize** os cadernos em pastas e marque os favoritos com a estrela.
 
-No iPad, a Apple Pencil escreve, um dedo rola a página e dois dedos dão zoom. O botão de mão liga o modo
-de desenhar com o dedo.
-
-Os cadernos funcionam sem internet. Ao entrar com a conta Google, eles sincronizam entre os seus aparelhos.
-
 ## Tecnologias
 
 - **React** e **TypeScript**, com **Vite**
@@ -33,6 +28,6 @@ Os cadernos funcionam sem internet. Ao entrar com a conta Google, eles sincroniz
 - **Supabase** para o login com Google e a sincronização
 - **Cloudflare Workers** para a hospedagem, como app instalável (PWA)
 
-## Licença
+## Diferenciais
 
-[MIT](LICENSE)
+- O **meuCaderno** permite a criação de diversos cadernos gratuitamente 
