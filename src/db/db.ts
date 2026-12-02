@@ -18,7 +18,6 @@ export class CadernoDB extends Dexie {
       pdfs: 'id, userId, uploaded',
       meta: 'key',
     })
-    // v2: pastas
     this.version(2).stores({ folders: 'id, userId, dirty' })
   }
 }

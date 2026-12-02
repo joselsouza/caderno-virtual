@@ -7,12 +7,6 @@ import { AppRoutes } from '../App'
 import { db } from '../db/db'
 import { AuthProvider } from './AuthProvider'
 
-/**
- * Login sem internet, com o supabase-js REAL. Só a rede é simulada:
- * - offline: toda requisição falha como no Safari sem conexão ("Load failed");
- * - online: o servidor renova o token;
- * - revogada: o servidor recusa o refresh token (sessão revogada/inválida).
- */
 const KEY = 'sb-teste-auth-token'
 const now = () => Math.floor(Date.now() / 1000)
 const user = { id: 'u-1', aud: 'authenticated', role: 'authenticated', email: 'pessoa@exemplo.com', user_metadata: { full_name: 'Pessoa Teste' } }
@@ -78,13 +72,11 @@ describe('login sem internet', { timeout: 30000 }, () => {
   it('token vencido e conta guardada: entra em modo offline (não pede login)', async () => {
     localStorage.setItem(KEY, JSON.stringify(session(now() - 60)))
     renderApp()
-    // sem esperar os ~25 s em que o supabase-js insiste em renovar
     const t0 = Date.now()
     expect(await screen.findByRole('heading', { level: 1, name: 'Meus cadernos' }, { timeout: 4000 })).toBeInTheDocument()
     expect(Date.now() - t0).toBeLessThan(4000)
     expect(screen.getByText('Pessoa Teste')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /entrar com google/i })).not.toBeInTheDocument()
-    // tentou renovar e não conseguiu, mas a conta continua guardada
     expect(pedidos.some((p) => p.includes('/auth/v1/token'))).toBe(true)
     expect(stored()?.access_token).toBe('token-antigo')
   })
@@ -154,7 +146,6 @@ describe('login sem internet', { timeout: 30000 }, () => {
     await u.click(screen.getByRole('button', { name: 'Menu de Pessoa Teste' }))
     await u.click(screen.getByRole('menuitem', { name: 'Sair' }))
     await screen.findByRole('button', { name: /entrar com google/i })
-    // a renovação que o supabase-js ainda tentava agora consegue: o app não pode relogar
     rede = 'online'
     act(() => { window.dispatchEvent(new Event('online')) })
     await waitFor(() => expect(pedidos.filter((p) => p.includes('/auth/v1/token')).length).toBeGreaterThan(3), { timeout: 15000 })

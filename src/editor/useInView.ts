@@ -1,6 +1,5 @@
 import { useEffect, useState, type RefObject } from 'react'
 
-/** Só renderiza canvases das páginas perto da área visível (PDFs longos ficam leves). */
 export function useInView(ref: RefObject<Element | null>, rootMargin = '1000px 0px') {
   const [visible, setVisible] = useState(typeof IntersectionObserver === 'undefined')
   useEffect(() => {

@@ -3,10 +3,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-// lido do disco: no Vitest o CSS importado (até com ?raw) chega vazio, porque test.css = false
 const rawCss = readFileSync(new URL('../index.css', import.meta.url), 'utf8')
 
-/** Seletor sem "{" no fim da linha (nem vírgula de lista) se cola na regra seguinte e quebra as duas. */
 describe('index.css', () => {
   const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '')
 

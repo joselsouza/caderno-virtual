@@ -18,7 +18,6 @@ export function strokeBounds(data: StrokeData): Rect {
   return { x: minX - r, y: minY - r, width: maxX - minX + data.size, height: maxY - minY + data.size }
 }
 
-/** Estimativa do tamanho do texto (sem DOM), suficiente para laço e toque. */
 export function textBounds(data: TextData): Rect {
   const charsPerLine = Math.max(1, Math.floor((data.width - TEXT_PADDING * 2) / (data.fontSize * 0.52)))
   const lines = data.text.split('\n').reduce((n, line) => n + Math.max(1, Math.ceil(line.length / charsPerLine)), 0)
@@ -50,7 +49,6 @@ export function rectContains(r: Rect, x: number, y: number, pad = 0): boolean {
   return x >= r.x - pad && x <= r.x + r.width + pad && y >= r.y - pad && y <= r.y + r.height + pad
 }
 
-/** Ray casting. */
 export function pointInPolygon([x, y]: Vec, poly: Vec[]): boolean {
   let inside = false
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -61,7 +59,6 @@ export function pointInPolygon([x, y]: Vec, poly: Vec[]): boolean {
   return inside
 }
 
-/** Traço entra no laço com metade ou mais dos pontos dentro; texto, pelo centro. */
 export function isElementInLasso(el: PageElement, poly: Vec[]): boolean {
   if (poly.length < 3) return false
   if (el.data.type === 'text') {
@@ -102,7 +99,6 @@ export function hitTestElement(el: PageElement, x: number, y: number, tolerance:
     : hitTestStroke(el.data, x, y, tolerance)
 }
 
-/** Elemento mais acima no ponto, ou undefined. */
 export function topElementAt(elements: PageElement[], x: number, y: number, tolerance: number) {
   for (let i = elements.length - 1; i >= 0; i--) {
     if (hitTestElement(elements[i], x, y, tolerance)) return elements[i]
@@ -135,13 +131,11 @@ export function cornerPoint(b: Rect, c: Corner): Vec {
   return [c[1] === 'w' ? b.x : b.x + b.width, c[0] === 'n' ? b.y : b.y + b.height]
 }
 
-/** Ponto fixo ao arrastar um canto: o canto oposto. */
 export function anchorFor(b: Rect, c: Corner): Vec {
   const opposite = `${c[0] === 'n' ? 's' : 'n'}${c[1] === 'w' ? 'e' : 'w'}` as Corner
   return cornerPoint(b, opposite)
 }
 
-/** Canto cuja alça está a até `radius` do ponto, ou undefined. */
 export function cornerAt(b: Rect, x: number, y: number, radius: number): Corner | undefined {
   return CORNERS.find((c) => {
     const [cx, cy] = cornerPoint(b, c)
@@ -149,17 +143,14 @@ export function cornerAt(b: Rect, x: number, y: number, radius: number): Corner 
   })
 }
 
-/** Fator de escala proporcional ao arrastar o canto `corner` de `bounds` até (x, y). */
 export function resizeFactor(bounds: Rect, corner: Corner, x: number, y: number): number {
   const [ax, ay] = anchorFor(bounds, corner)
   const [cx, cy] = cornerPoint(bounds, corner)
-  // projeção na direção do canto: passar do canto oposto não inverte o desenho
   const rx = ((x - ax) * Math.sign(cx - ax)) / Math.max(bounds.width, 1)
   const ry = ((y - ay) * Math.sign(cy - ay)) / Math.max(bounds.height, 1)
   return Math.min(MAX_SCALE, Math.max(MIN_SCALE, (rx + ry) / 2))
 }
 
-/** Escala proporcional a partir de um ponto fixo (o canto oposto ao arrastado). */
 export function scaleElement(el: PageElement, ax: number, ay: number, s: number): PageElement {
   const t = (v: number, a: number) => a + (v - a) * s
   if (el.data.type === 'text') {
@@ -180,19 +171,16 @@ export function scaleElement(el: PageElement, ax: number, ay: number, s: number)
   }
 }
 
-/** Caixa de texto: muda só a largura (o texto quebra as linhas de novo); a fonte fica no A−/A+. */
 export function resizeTextWidth(el: PageElement, bounds: Rect, corner: Corner, x: number): PageElement {
   if (el.data.type !== 'text') return el
   const [ax] = anchorFor(bounds, corner)
   const [cx] = cornerPoint(bounds, corner)
   const ratio = Math.max(MIN_SCALE, ((x - ax) * Math.sign(cx - ax)) / Math.max(bounds.width, 1))
   const width = Math.max(MIN_TEXT_WIDTH, el.data.width * ratio)
-  // âncora à direita (alças da esquerda): a borda direita fica parada
   const nx = cx < ax ? ax - (ax - el.data.x - el.data.width) * ratio - width : ax + (el.data.x - ax) * ratio
   return { ...el, data: { ...el.data, x: nx, width } }
 }
 
-/** Retângulo normalizado entre dois pontos (o arraste pode ir em qualquer direção). */
 export function rectFromPoints([x1, y1]: Vec, [x2, y2]: Vec): Rect {
   return { x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1) }
 }
@@ -201,12 +189,10 @@ export function rectToPolygon(r: Rect): Vec[] {
   return [[r.x, r.y], [r.x + r.width, r.y], [r.x + r.width, r.y + r.height], [r.x, r.y + r.height]]
 }
 
-/** Seleção retangular: traço com metade ou mais dos pontos dentro; texto pelo centro. */
 export function isElementInRect(el: PageElement, r: Rect): boolean {
   return isElementInLasso(el, rectToPolygon(r))
 }
 
-/** Insere pontos intermediários para que nenhum trecho tenha mais que `maxGap` de comprimento. */
 export function densify(points: Point[], maxGap: number): Point[] {
   if (points.length < 2) return points.slice()
   const out: Point[] = [points[0]]
@@ -223,10 +209,6 @@ export function densify(points: Point[], maxGap: number): Point[] {
   return out
 }
 
-/**
- * Borracha de verdade: remove do traço só o trecho dentro do círculo (cx, cy, radius)
- * e devolve os pedaços que sobram. null = a borracha não encostou no traço.
- */
 export function eraseFromStroke(data: StrokeData, cx: number, cy: number, radius: number): StrokeData[] | null {
   const reach = radius + data.size / 2
   if (!rectContains(strokeBounds(data), cx, cy, radius)) return null
@@ -245,6 +227,5 @@ export function eraseFromStroke(data: StrokeData, cx: number, cy: number, radius
   }
   if (current.length) pieces.push(current)
   if (!hit) return null
-  // sobras de um único ponto viram pontinhos soltos; descartamos
   return pieces.filter((p) => p.length >= 2).map((points) => ({ ...data, points }))
 }

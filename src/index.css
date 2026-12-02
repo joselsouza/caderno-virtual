@@ -1,5 +1,4 @@
 :root {
-  /* Interface em preto e branco; só o papel e as tintas do usuário têm cor. */
   --bg: #f4f4f4;
   --surface: #ffffff;
   --surface-2: #f0f0f0;
@@ -30,8 +29,6 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-
 .small { font-size: 13px; }
 .pad { padding: 24px; }
 .splash { display: grid; place-items: center; height: 100%; color: var(--muted); }
-
-/* Botões */
 .btn {
   display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px;
   border-radius: 10px; border: 1px solid var(--border); background: var(--surface);
@@ -46,9 +43,6 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-
 .icon-btn:hover:not(:disabled) { background: var(--surface-2); }
 .icon-btn.active { background: var(--accent-soft); color: var(--accent); }
 .danger { color: var(--danger); }
-
-
-/* Login */
 .login { min-height: 100%; display: grid; place-items: center; padding: 24px; }
 .login-card {
   width: min(400px, 100%); background: var(--surface); border-radius: 20px; box-shadow: var(--shadow);
@@ -62,8 +56,6 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-
   display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; height: 48px;
   border-radius: 12px; border: 1px solid var(--border); background: #fff; font-weight: 600; font-size: 16px;
 }
-
-/* Biblioteca */
 .library { min-height: 100%; padding: env(safe-area-inset-top) 0 calc(76px + env(safe-area-inset-bottom)); }
 .library-header {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
@@ -110,8 +102,6 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-
 .card-info h3 { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 130px; }
 .card-menu { top: auto; bottom: 48px; }
 .empty-state { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 80px 24px; color: var(--muted); text-align: center; }
-
-/* Modal */
 .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.4); display: grid; place-items: center; padding: 16px; z-index: 50; }
 .modal { width: min(440px, 100%); background: var(--surface); border-radius: 16px; padding: 24px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 16px; }
 .modal h2 { font-size: 20px; }
@@ -131,12 +121,8 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-
     linear-gradient(90deg, rgba(92, 122, 160, 0.35) 1px, transparent 1px);
   background-size: 8px 8px;
 }
-
-/* Sincronização */
 .sync-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .sync-badge.error { color: var(--danger); }
-
-/* Editor */
 .editor { height: 100%; display: flex; flex-direction: column; }
 .toolbar { background: var(--surface); border-bottom: 1px solid var(--border); padding-top: env(safe-area-inset-top); z-index: 10; }
 .toolbar-row { display: flex; align-items: center; gap: 8px; padding: 4px 8px; flex-wrap: wrap; }
@@ -212,7 +198,6 @@ textarea.text-el { pointer-events: auto; resize: none; outline: none; border-col
 .selection-actions button:hover { background: rgba(255, 255, 255, 0.12); }
 .selection-actions button.danger { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
 .toolbar-sync { margin-left: auto; }
-/* Ferramentas e as opções da ferramenta ativa (cores, espessuras) numa cápsula só */
 .draw-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; max-width: 100%; background: var(--surface-2); border-radius: 14px; padding: 2px; }
 .draw-bar .tools { background: none; padding: 0; }
 .draw-options { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; padding: 0 8px; border-left: 1px solid var(--border); min-height: 40px; }
@@ -230,8 +215,6 @@ textarea.text-el { pointer-events: auto; resize: none; outline: none; border-col
 .selection-handle.ne { right: -3px; top: -3px; }
 .selection-handle.sw { left: -3px; bottom: -3px; }
 .selection-handle.se { right: -3px; bottom: -3px; }
-
-/* Detalhes P&B */
 .library-title { display: flex; align-items: center; gap: 12px; }
 .btn.primary:hover:not(:disabled) { background: #000; }
 .btn.danger { background: var(--text); border-color: var(--text); color: #fff; }
@@ -245,8 +228,6 @@ textarea.text-el { border-color: var(--text); }
 .selection-box { border-color: var(--text); }
 .selection-handle { border-color: var(--text); }
 .sync-badge.error { color: var(--text); font-weight: 600; }
-
-/* Capas dos cadernos */
 .cover.notebook { border: 0; padding: 0; background: none; overflow: hidden; }
 .cover-art {
   position: absolute; inset: 0; display: block; border-radius: inherit; overflow: hidden;
@@ -265,14 +246,10 @@ textarea.text-el { border-color: var(--text); }
 .cover-swatch.active { box-shadow: 0 0 0 2px var(--text); }
 .cover-swatch.custom { background: conic-gradient(#f43f5e, #f59e0b, #84cc16, #06b6d4, #6366f1, #d946ef, #f43f5e); cursor: pointer; overflow: hidden; }
 .cover-swatch.custom input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
-
-/* Borracha */
 .eraser-dot { display: block; border-radius: 50%; border: 1.5px solid var(--text); background: transparent !important; flex: none; }
 .size.active .eraser-dot { border-color: #fff; }
 .layer.live.tool-eraser { cursor: none; }
 .export-btn { height: 40px; font-size: 14px; }
-
-/* Pastas */
 .section-title { font-size: 15px; font-weight: 700; color: var(--muted); padding: 8px 24px 0; }
 .breadcrumb { font-size: 13px; color: var(--muted); }
 .library-title h1 { line-height: 1.1; }
@@ -290,9 +267,6 @@ textarea.text-el { border-color: var(--text); }
 .move-option.active { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }
 .move-icon { display: inline-block; width: 26px; flex: none; }
 .move-icon svg { width: 100%; height: auto; display: block; }
-
-
-/* Perfil */
 .profile { position: relative; }
 .profile-btn {
   display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 10px 0 6px; border-radius: 22px;
@@ -306,8 +280,6 @@ textarea.text-el { border-color: var(--text); }
 .profile-head div { display: flex; flex-direction: column; min-width: 0; }
 .profile-head strong, .profile-head span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .profile-menu hr { border: 0; border-top: 1px solid var(--border); margin: 6px 4px; }
-
-/* Rodapé: navegação principal */
 .bottom-nav {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 15;
   display: flex; justify-content: center; gap: 4px;
@@ -322,14 +294,10 @@ textarea.text-el { border-color: var(--text); }
 .bottom-link span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bottom-link.active { color: var(--text); background: var(--surface-2); }
 @media (hover: hover) { .bottom-link:hover { color: var(--text); } }
-
-/* Estrela de favorito no card */
 .card-buttons { display: flex; align-items: center; flex: none; }
 .star-btn { color: var(--muted); }
 .star-btn.on { color: #e0a100; }
 .card-folder { display: inline-flex; align-items: center; gap: 3px; }
-
-/* Sincronização: detalhe ao tocar */
 .sync-wrap { position: relative; }
 button.sync-badge { border: 0; background: none; padding: 6px 4px; cursor: pointer; }
 .sync-pop {

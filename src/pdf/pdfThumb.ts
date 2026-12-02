@@ -1,13 +1,7 @@
-/** Largura da miniatura da capa, em px (≈2× o card, nítida em telas retina). */
 const THUMB_WIDTH = 360
 
-/** Uma geração por PDF por sessão: a mesma promessa serve a todos os cards. */
 const cache = new Map<string, Promise<string | null>>()
 
-/**
- * URL (blob:) de uma imagem da 1ª página do PDF, para usar como capa.
- * `load` traz os bytes (local ou baixado); null quando não há bytes ou o PDF não abre.
- */
 export function pdfCoverUrl(pdfId: string, load: () => Promise<ArrayBuffer | undefined>): Promise<string | null> {
   let p = cache.get(pdfId)
   if (!p) {
@@ -15,7 +9,6 @@ export function pdfCoverUrl(pdfId: string, load: () => Promise<ArrayBuffer | und
       console.warn('Não foi possível gerar a capa do PDF:', e)
       return null
     })
-    // falhou (ex.: offline): tenta de novo na próxima vez que o card aparecer
     p.then((url) => { if (!url) cache.delete(pdfId) })
     cache.set(pdfId, p)
   }

@@ -5,10 +5,6 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 const REQUIRED_ENV = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY'] as const
 
-/**
- * No build do Cloudflare (Pages: CF_PAGES=1; Workers Builds: WORKERS_CI=1), mostra no log quais variáveis
- * chegaram (sem os valores) e interrompe o deploy se faltar alguma — em vez de publicar o app sem login.
- */
 function checkDeployEnv(mode: string) {
   const onCloudflare = process.env.CF_PAGES === '1' || process.env.WORKERS_CI === '1'
   if (!onCloudflare) return
@@ -32,7 +28,6 @@ export default defineConfig(({ command, mode }) => {
   plugins: [
     react(),
     VitePWA({
-      // o app avisa quando há versão nova e só atualiza quando você tocar em "Atualizar"
       registerType: 'prompt',
       injectRegister: false,
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
@@ -54,17 +49,14 @@ export default defineConfig(({ command, mode }) => {
         ],
       },
       workbox: {
-        // app inteiro guardado no aparelho (inclui o leitor de PDF e o exportador), para abrir sem internet
         globPatterns: ['**/*.{js,mjs,css,html,svg,png,ico,woff2}'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: '/index.html',
-        // volta do login do Google (?code=…): busca o index.html na rede, nunca uma cópia velha do aparelho
         navigateFallbackDenylist: [/[?&]code=/],
         cleanupOutdatedCaches: true,
       },
     }),
   ],
-  // Porta fixa: as URLs de retorno do login (Supabase/Google) apontam para ela.
   server: { host: true, port: 5180, strictPort: true },
   preview: { host: true, port: 5180, strictPort: true },
   test: {

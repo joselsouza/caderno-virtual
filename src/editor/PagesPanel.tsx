@@ -4,7 +4,6 @@ import type { Page } from '../db/types'
 
 interface Props {
   pages: Page[]
-  /** Índice (0-based) da página visível no momento. */
   current: number
   onGo: (index: number) => void
   onDelete: (page: Page, index: number) => void
@@ -12,11 +11,9 @@ interface Props {
   onClose: () => void
 }
 
-/** Painel lateral com a lista de páginas: toque para ir até a página, lixeira para excluir. */
 export function PagesPanel({ pages, current, onGo, onDelete, onAdd, onClose }: Props) {
   const listRef = useRef<HTMLOListElement>(null)
 
-  // Mantém a página atual visível na lista enquanto o usuário rola o caderno
   useEffect(() => {
     const item = listRef.current?.children[current] as HTMLElement | undefined
     item?.scrollIntoView({ block: 'nearest' })

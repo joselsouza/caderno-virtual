@@ -1,6 +1,5 @@
 import type { ElementData, Folder, Notebook, Page, PageElement } from '../db/types'
 
-/** Linhas como existem no Postgres (snake_case). */
 export interface FolderRow {
   id: string; user_id: string; name: string; created_at: number; updated_at: number; deleted: boolean
   server_updated_at?: string
@@ -59,10 +58,6 @@ export const rowToElement = (r: ElementRow): PageElement => ({
   createdAt: Number(r.created_at), updatedAt: Number(r.updated_at), deleted: r.deleted ? 1 : 0, dirty: 0,
 })
 
-/**
- * Decide se uma linha vinda do servidor deve substituir a local.
- * Alterações locais pendentes só perdem para versões mais novas (last-write-wins por registro).
- */
 export function shouldApplyRemote(local: { dirty: 0 | 1; updatedAt: number } | undefined, remoteUpdatedAt: number): boolean {
   if (!local) return true
   if (local.dirty === 0) return true

@@ -32,8 +32,6 @@ function makePage(
   }
 }
 
-/* ---------- Pastas ---------- */
-
 export async function listFolders(userId: string): Promise<Folder[]> {
   const rows = await db.folders.where('userId').equals(userId).toArray()
   return rows.filter((f) => !f.deleted).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }))
@@ -56,7 +54,6 @@ export async function renameFolder(id: string, name: string): Promise<void> {
   await db.folders.put({ ...f, name: name.trim() || f.name, updatedAt: now(), dirty: 1 })
 }
 
-/** Exclui a pasta; os cadernos dela voltam para "Meus cadernos" (nada é apagado). */
 export async function deleteFolder(id: string): Promise<void> {
   const t = now()
   await db.transaction('rw', db.folders, db.notebooks, async () => {
@@ -69,14 +66,10 @@ export async function moveNotebook(id: string, folderId: string | null): Promise
   await db.notebooks.update(id, { folderId, dirty: 1, updatedAt: now() })
 }
 
-/* ---------- Cadernos ---------- */
-
-/** Liga/desliga a estrela. Muda o updatedAt para a escolha vencer na sincronização. */
 export async function setFavorite(id: string, favorite: boolean): Promise<void> {
   await db.notebooks.update(id, { favorite, dirty: 1, updatedAt: now() })
 }
 
-/** Todos os cadernos do usuário (qualquer pasta), mais recentes primeiro. */
 export async function listNotebooks(userId: string): Promise<Notebook[]> {
   const rows = await db.notebooks.where('userId').equals(userId).toArray()
   return rows.filter((n) => !n.deleted).sort((a, b) => b.updatedAt - a.updatedAt)
@@ -118,10 +111,6 @@ export async function createPdfNotebook(
     data: ArrayBuffer
     pageSizes: { width: number; height: number }[]
     folderId?: string | null
-    /**
-     * 'pdf' (padrão): fica em PDF's, sem capa.
-     * 'notebook': "Importar caderno" — o PDF vira um caderno (capa, seção Cadernos, aceita páginas novas).
-     */
     kind?: Notebook['kind']
     cover?: string
   },
@@ -207,7 +196,6 @@ export async function addPage(notebook: Notebook): Promise<Page> {
   return page
 }
 
-/** Exclui a página (lógica) e tudo o que foi escrito nela. As outras páginas mantêm a ordem. */
 export async function deletePage(pageId: string): Promise<void> {
   const t = now()
   const tombstone = { deleted: 1 as const, dirty: 1 as const, updatedAt: t }
@@ -225,7 +213,6 @@ export async function listElements(notebookId: string): Promise<PageElement[]> {
   return rows.filter((e) => !e.deleted).sort((a, b) => a.z - b.z)
 }
 
-/** Grava inclusões/alterações e exclusões (lógicas) de elementos numa única transação. */
 export async function saveElements(upserts: PageElement[], removals: PageElement[]): Promise<void> {
   const t = now()
   await db.transaction('rw', db.elements, async () => {

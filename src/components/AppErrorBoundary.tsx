@@ -1,6 +1,5 @@
 import { Component, type ReactNode } from 'react'
 
-/** Erro ao desenhar a tela: mostra uma mensagem com "Recarregar" em vez de deixar a página em branco. */
 export class AppErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
 

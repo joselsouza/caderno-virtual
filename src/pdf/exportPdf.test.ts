@@ -18,7 +18,6 @@ const pen: StrokeData = { type: 'stroke', tool: 'pen', color: '#b91c1c', size: 3
 const marker: StrokeData = { ...pen, tool: 'highlighter', color: '#facc15', size: 16 }
 const text = (t: string): TextData => ({ type: 'text', x: 60, y: 200, width: 220, text: t, fontSize: 18, color: '#111111' })
 
-/** Lê o texto de cada página com o pdf.js (o mesmo leitor do app). */
 async function extractText(bytes: Uint8Array): Promise<string[]> {
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
   const task = pdfjs.getDocument({ data: bytes.slice(), useWorkerFetch: false })
@@ -32,7 +31,6 @@ async function extractText(bytes: Uint8Array): Promise<string[]> {
   return out
 }
 
-/** Nomes de recursos usados no conteúdo de uma página (fontes /Tf e estados gráficos /gs). */
 function resourceCheck(doc: PDFDocument, index: number) {
   const pg = doc.getPage(index)
   const res = pg.node.Resources()!
@@ -70,7 +68,6 @@ describe('coordenadas do app → PDF', () => {
     expect(apply(viewportToPdfMatrix({ x: 10, y: 20, width: 600, height: 800 }, 0), 0, 0)).toEqual([10, 820])
   })
   it('páginas giradas 90/180/270 mapeiam os cantos certos', () => {
-    // em 90°, a tela mostra 800 × 600; o canto superior esquerdo da tela é a origem do PDF
     expect(apply(viewportToPdfMatrix(box, 90), 0, 0)).toEqual([0, 0])
     expect(apply(viewportToPdfMatrix(box, 90), 800, 600)).toEqual([600, 800])
     expect(apply(viewportToPdfMatrix(box, 180), 0, 0)).toEqual([600, 0])
@@ -115,7 +112,6 @@ describe('exportar PDF', () => {
     const texts = await extractText(bytes)
     expect(texts[0]).toContain('Segunda lei: F = m · a')
     expect(texts[1]).toBe('')
-    // toda fonte e transparência usadas no conteúdo existem nos recursos da página
     const r = resourceCheck(out, 0)
     expect(r.fontsUsed.length).toBeGreaterThan(0)
     for (const f of r.fontsUsed) expect(r.fontsDeclared).toContain(f)
@@ -154,7 +150,6 @@ describe('exportar PDF', () => {
   })
 
   it('emoji e símbolos (π, √) viram imagem; o resto continua texto selecionável', async () => {
-    // PNG 1×1 válido; o desenho real vem do canvas do navegador
     const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0))
     const pedidos: string[] = []
     const renderGlyph: GlyphRenderer = async (glyph) => {
@@ -165,7 +160,6 @@ describe('exportar PDF', () => {
       notebook: notebook(), pages: [page()], renderGlyph,
       elements: { p1: [el('p1', text('Prova 📚 amanhã, π ≈ 3,14 📚 👍🏽'), 't')] },
     })
-    // cada caractere é desenhado uma vez só, mesmo repetido; 👍🏽 é um caractere só
     expect(pedidos.sort()).toEqual(['≈', 'π', '👍🏽', '📚'].sort())
     const texto = (await extractText(bytes))[0]
     expect(texto).toContain('Prova')

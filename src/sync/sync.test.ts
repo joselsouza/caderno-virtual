@@ -7,7 +7,6 @@ import { downloadPdf, pdfPath, syncNow } from './sync'
 
 type Row = Record<string, unknown> & { id: string; server_updated_at?: string }
 
-/** Supabase em memória: só o que a sincronização usa. */
 function fakeSupabase() {
   const tables: Record<string, Row[]> = { folders: [], notebooks: [], pages: [], elements: [] }
   const files: Record<string, Blob> = {}
@@ -102,7 +101,6 @@ describe('syncNow', () => {
     await syncNow(client, 'u1')
     expect(Object.keys(files)).toEqual([pdfPath('u1', pdfNb.pdfId!)])
 
-    // "outro aparelho": banco local vazio
     await Promise.all(db.tables.map((t) => t.clear()))
     const { pulled } = await syncNow(client, 'u1')
     expect(pulled).toBeGreaterThanOrEqual(4)

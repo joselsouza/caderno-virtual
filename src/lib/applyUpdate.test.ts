@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { applyUpdate } from './applyUpdate'
 
-/** Service worker "esperando" falso: guarda as mensagens e deixa disparar a troca de estado. */
 function fakeWaiting() {
   const listeners: (() => void)[] = []
   const sw = {
@@ -33,7 +32,7 @@ describe('botão Atualizar', () => {
     await applyUpdate(container, reload)
     expect(waiting.messages).toEqual([{ type: 'SKIP_WAITING' }])
     expect(reload).not.toHaveBeenCalled()
-    waiting.activate() // nesta aba não há "controllerchange": a ativação basta
+    waiting.activate()
     expect(reload).toHaveBeenCalledTimes(1)
   })
 

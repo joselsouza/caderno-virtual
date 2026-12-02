@@ -1,9 +1,7 @@
-/** Falha de rede (sem internet, app em segundo plano no iPad, servidor fora do ar): é passageira. */
 export function isNetworkError(message: string): boolean {
   return /failed to fetch|load failed|networkerror|network request failed|the network connection was lost|fetch failed|aborted/i.test(message)
 }
 
-/** Traduz o erro técnico da sincronização para o que fazer. */
 export function describeSyncError(message: string): { title: string; hint: string } {
   if (isNetworkError(message)) {
     return {

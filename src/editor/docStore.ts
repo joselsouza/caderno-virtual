@@ -3,7 +3,6 @@ import { addPage, deletePage, getNotebook, listElements, listPages, saveElements
 import type { ElementData, Notebook, Page, PageElement } from '../db/types'
 import { newId } from '../lib/id'
 
-/** Uma alteração reversível: before=null é inclusão, after=null é exclusão. */
 export interface Change { before: PageElement | null; after: PageElement | null }
 
 const MAX_HISTORY = 200
@@ -31,7 +30,6 @@ function groupByPage(list: PageElement[]): Record<string, PageElement[]> {
   return out
 }
 
-/** Aplica alterações no sentido indicado e devolve o novo estado + o que gravar. */
 export function applyChanges(
   elements: Record<string, PageElement[]>,
   changes: Change[],
@@ -123,7 +121,6 @@ export const useDoc = create<DocState>((set, get) => {
 
     async deletePage(pageId) {
       await deletePage(pageId)
-      // Tira do histórico o que era dessa página, para o desfazer não ressuscitar traços numa página apagada
       const touches = (c: Change) => (c.before ?? c.after)!.pageId === pageId
       const prune = (stack: Change[][]) =>
         stack.map((batch) => batch.filter((c) => !touches(c))).filter((batch) => batch.length > 0)

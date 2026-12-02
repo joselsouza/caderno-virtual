@@ -1,7 +1,5 @@
-/** O Safari no iPad limita cada canvas a ~16,7 milhões de pixels. */
 export const MAX_CANVAS_PIXELS = 16_000_000
 
-/** Escala de pixels do canvas (zoom × densidade da tela), limitada ao máximo do Safari. */
 export function renderScale(width: number, height: number, zoom: number, dpr: number): number {
   const wanted = zoom * dpr
   const limit = Math.sqrt(MAX_CANVAS_PIXELS / (width * height))

@@ -19,7 +19,6 @@ interface SyncSpec {
   fromRow: (r: unknown) => Syncable
 }
 
-// As três tabelas seguem o mesmo protocolo; o cast apaga só a diferença de tipos entre elas.
 const specs = (): SyncSpec[] => [
   { remote: 'folders', local: db.folders, toRow: folderToRow, fromRow: rowToFolder },
   { remote: 'notebooks', local: db.notebooks, toRow: notebookToRow, fromRow: rowToNotebook },
@@ -33,7 +32,6 @@ async function push(client: SupabaseClient, userId: string, spec: SyncSpec) {
     const chunk = dirty.slice(i, i + PAGE_SIZE)
     const { error } = await client.from(spec.remote).upsert(chunk.map(spec.toRow))
     if (error) throw new Error(`Falha ao enviar ${spec.remote}: ${error.message}`)
-    // Só limpa o "dirty" se o registro não mudou enquanto o envio acontecia.
     await db.transaction('rw', spec.local, async () => {
       for (const sent of chunk) {
         const current = await spec.local.get(sent.id)
@@ -92,7 +90,6 @@ export async function syncNow(client: SupabaseClient, userId: string) {
   return { pushed, pulled }
 }
 
-/** Baixa o PDF original do Storage quando o caderno veio de outro aparelho. */
 export async function downloadPdf(client: SupabaseClient, userId: string, pdfId: string): Promise<ArrayBuffer> {
   const { data, error } = await client.storage.from(PDF_BUCKET).download(pdfPath(userId, pdfId))
   if (error || !data) throw new Error(`Não foi possível baixar o PDF: ${error?.message ?? 'arquivo vazio'}`)

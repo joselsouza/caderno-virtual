@@ -59,7 +59,6 @@ function CoverArt({ color, size = 'full' }: { color: string; size?: 'full' | 'mi
   )
 }
 
-/** Capa de PDF: a 1ª página do próprio documento (gerada só quando o card aparece na tela). */
 function PdfCover({ pdfId }: { pdfId: string | null }) {
   const { user, mode } = useAuth()
   const ref = useRef<HTMLSpanElement>(null)
@@ -148,7 +147,6 @@ function NotebookForm({ initial, showPaper, submitLabel, onSubmit, onCancel }: {
 
 interface ImportValue { fileName: string; data: ArrayBuffer; title: string; cover: string }
 
-/** "Importar caderno": recebe somente PDF; cada página do PDF vira uma página do caderno. */
 function ImportNotebookForm({ onSubmit, onCancel }: {
   onSubmit: (v: ImportValue) => Promise<void>
   onCancel: () => void
@@ -162,7 +160,6 @@ function ImportNotebookForm({ onSubmit, onCancel }: {
   async function pick(file: File | undefined) {
     if (!file) return
     const data = await file.arrayBuffer()
-    // extensão/tipo e conteúdo: só passa PDF de verdade
     if (!hasPdfName(file) || !looksLikePdf(data)) {
       setPicked(null)
       setProblem('not-pdf')
@@ -262,9 +259,7 @@ function FolderArt() {
   )
 }
 
-/** "2 cadernos · 1 PDF" — PDFs contam à parte, não como cadernos. */
 function folderCountLabel({ notebooks, docs }: { notebooks: number; docs: number }): string {
-  // espaço inquebrável: a linha só quebra no "·", nunca no meio de "1 PDF"
   const nb = notebooks === 1 ? '1\u00a0caderno' : `${notebooks}\u00a0cadernos`
   if (!docs) return nb
   const dc = docs === 1 ? '1\u00a0PDF' : `${docs}\u00a0PDF's`
@@ -303,7 +298,6 @@ function FolderCard({ folder, count, onOpen, onRename, onDelete }: {
 
 function NotebookCard({ notebook, folderName, onOpen, onEdit, onMove, onDelete, onToggleFavorite }: {
   notebook: Notebook
-  /** Nas listas gerais (Meus cadernos / PDF's), mostra em qual pasta o caderno está. */
   folderName?: string | null
   onOpen: () => void; onEdit: () => void; onMove: () => void; onDelete: () => void; onToggleFavorite: () => void
 }) {
@@ -379,7 +373,6 @@ function MoveForm({ notebook, folders, onSubmit, onCancel }: {
   )
 }
 
-/** home: página inicial (favoritos + pastas + cadernos soltos) · folders/notebooks/favorites/pdfs: listas do rodapé. */
 export type LibraryView = 'home' | 'folders' | 'notebooks' | 'favorites' | 'pdfs'
 
 const VIEW_TITLES: Record<Exclude<LibraryView, 'home'>, string> = {
@@ -406,7 +399,6 @@ export function LibraryPage({ view = 'home' }: { view?: LibraryView }) {
 
   const folder = folderId ? folders?.find((f) => f.id === folderId) : undefined
   const folderIds = useMemo(() => new Set((folders ?? []).map((f) => f.id)), [folders])
-  // caderno cuja pasta não existe mais (ex.: excluída em outro aparelho) aparece fora de pasta
   const folderOf = (n: Notebook) => (n.folderId && folderIds.has(n.folderId) ? n.folderId : null)
   const listView = view === 'home' ? null : view
   const folderName = (n: Notebook) => folders?.find((f) => f.id === folderOf(n))?.name ?? null
@@ -417,7 +409,6 @@ export function LibraryPage({ view = 'home' }: { view?: LibraryView }) {
         : listView === 'folders' ? false
           : folderOf(n) === folderId,
   )
-  /** Por pasta: quantos cadernos e quantos PDFs. */
   const counts = useMemo(() => {
     const m = new Map<string, { notebooks: number; docs: number }>()
     for (const n of allNotebooks ?? []) {
@@ -431,7 +422,6 @@ export function LibraryPage({ view = 'home' }: { view?: LibraryView }) {
   }, [allNotebooks])
   const loading = folders === undefined || allNotebooks === undefined
 
-  // pasta aberta foi excluída (aqui ou em outro aparelho): volta para o início
   useEffect(() => {
     if (folderId && folders && !folder) navigate('/', { replace: true })
   }, [folderId, folders, folder, navigate])
@@ -474,17 +464,14 @@ export function LibraryPage({ view = 'home' }: { view?: LibraryView }) {
 
   const isHome = view === 'home' && !folderId
   const showFolders = (isHome || view === 'folders') && (folders?.length ?? 0) > 0
-  // Na página inicial, os favoritos (de qualquer pasta) aparecem no topo e continuam na seção de sempre.
   const favorites = isHome ? (allNotebooks ?? []).filter((n) => n.favorite === true) : []
   const empty = !loading && (notebooks?.length ?? 0) === 0 && !showFolders && favorites.length === 0
-  // No painel principal e nas pastas, PDFs ficam em "PDF's", separados dos cadernos.
   const sections = listView
     ? [{ title: VIEW_TITLES[listView], items: notebooks ?? [] }].filter((s) => s.items.length)
     : [
         { title: 'Cadernos', items: (notebooks ?? []).filter((n) => n.kind === 'notebook') },
         { title: "PDF's", items: (notebooks ?? []).filter((n) => n.kind === 'pdf') },
       ].filter((s) => s.items.length)
-  // títulos só quando há mais de um grupo na tela
   const showTitles = !listView && sections.length + (showFolders ? 1 : 0) + (favorites.length ? 1 : 0) > 1
 
   const card = (nb: Notebook, withFolder: boolean) => (
@@ -567,7 +554,6 @@ export function LibraryPage({ view = 'home' }: { view?: LibraryView }) {
           if (file) importPdf(file)
         }}
       />
-
 
       {loading ? (
         <p className="muted pad">Carregando…</p>

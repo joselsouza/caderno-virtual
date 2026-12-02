@@ -18,7 +18,6 @@ export function strokeOptions(data: StrokeData, complete: boolean): StrokeOption
   }
   return {
     size: data.size,
-    // pouca variação de espessura: a pressão do Pencil oscila e fazia a letra "tremer"
     thinning: data.pressure ? 0.3 : 0.2,
     smoothing: 0.75,
     streamline: 0.6,
@@ -30,7 +29,6 @@ export function strokeOptions(data: StrokeData, complete: boolean): StrokeOption
   }
 }
 
-/** Filtro passa-baixa na pressão: tira o ruído ponto a ponto sem perder a intenção do traço. */
 export function smoothPressure(points: number[][], alpha = 0.2): number[][] {
   if (points.length < 2) return points
   let p = points[0][2] ?? 0.5
@@ -47,7 +45,6 @@ export function strokeOutline(data: StrokeData, complete = true): number[][] {
 
 const avg = (a: number, b: number) => (a + b) / 2
 
-/** Converte o contorno do perfect-freehand num path SVG suavizado com curvas quadráticas. */
 export function outlineToSvgPath(points: number[][]): string {
   const len = points.length
   if (len < 4) return ''
@@ -83,7 +80,6 @@ export function drawStroke(ctx: CanvasRenderingContext2D, data: StrokeData, comp
   ctx.restore()
 }
 
-/** Marca-texto por baixo da tinta, como num caderno de verdade. */
 export function paintOrder<T extends { data: { type: string; tool?: string } }>(items: T[]): T[] {
   const hl = items.filter((i) => i.data.type === 'stroke' && i.data.tool === 'highlighter')
   const rest = items.filter((i) => !(i.data.type === 'stroke' && i.data.tool === 'highlighter'))

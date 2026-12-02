@@ -1,10 +1,8 @@
 import type { GlyphRenderer } from './exportPdf'
 
-/** Tamanho de referência do desenho; a imagem é reduzida no PDF (fica nítida ao dar zoom). */
 const PX = 96
 const FONT = `${PX}px -apple-system, BlinkMacSystemFont, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Helvetica Neue", Arial, sans-serif`
 
-/** Desenha emoji/símbolos com a fonte do sistema (a mesma que aparece na tela) e devolve um PNG. */
 export const canvasGlyphRenderer: GlyphRenderer = async (glyph, color) => {
   const canvas = document.createElement('canvas')
   let ctx = canvas.getContext('2d')
@@ -19,7 +17,7 @@ export const canvasGlyphRenderer: GlyphRenderer = async (glyph, color) => {
   canvas.width = Math.max(1, left + right + pad * 2)
   canvas.height = ascent + descent + pad * 2
   ctx = canvas.getContext('2d')!
-  ctx.font = FONT // redimensionar o canvas zera o contexto
+  ctx.font = FONT
   ctx.fillStyle = color
   ctx.textBaseline = 'alphabetic'
   ctx.fillText(glyph, pad + left, pad + ascent)

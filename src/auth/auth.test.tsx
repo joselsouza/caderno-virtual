@@ -78,7 +78,6 @@ describe('login com Google', () => {
     renderApp('/', { client })
     expect(await screen.findByText('Meus cadernos')).toBeInTheDocument()
     expect(screen.getByText('Pessoa Teste')).toBeInTheDocument()
-    // as listas ficam no rodapé; foto/nome abrem só o e-mail e o Sair
     const footer = screen.getByRole('navigation', { name: 'Navegação' })
     for (const item of ['Início', 'Minhas pastas', 'Meus cadernos', 'Favoritos', "PDF's"]) {
       expect(within(footer).getByRole('link', { name: item })).toBeInTheDocument()
@@ -135,14 +134,12 @@ describe('pastas (modo local de desenvolvimento)', () => {
     renderApp('/', { client: null, localModeAllowed: true })
     await u.click(await screen.findByText(/continuar sem conta/i))
 
-    // nova pasta
     await u.click(await screen.findByRole('button', { name: /novo/i }))
     await u.click(screen.getByRole('menuitem', { name: /nova pasta/i }))
     await u.type(screen.getByLabelText('Nome da pasta'), 'Concurso Público')
     await u.click(screen.getByRole('button', { name: 'Criar pasta' }))
     expect(await screen.findByText('0 cadernos')).toBeInTheDocument()
 
-    // entra na pasta e cria um caderno lá dentro
     await u.click(screen.getByRole('button', { name: 'Abrir pasta Concurso Público' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Concurso Público' })).toBeInTheDocument()
     expect(screen.getByText('Esta pasta está vazia.')).toBeInTheDocument()
@@ -153,17 +150,14 @@ describe('pastas (modo local de desenvolvimento)', () => {
     await u.click(screen.getByRole('button', { name: 'Criar' }))
     await screen.findByRole('heading', { level: 1, name: 'Português' })
 
-    // voltar do editor cai dentro da pasta
     await u.click(screen.getByRole('button', { name: 'Voltar aos cadernos' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Concurso Público' })).toBeInTheDocument()
     expect(await screen.findByText('Português')).toBeInTheDocument()
 
-    // na raiz: a pasta mostra 1 caderno e o caderno não aparece solto
     await u.click(screen.getByRole('button', { name: 'Voltar para Meus cadernos' }))
     expect(await screen.findByText('1 caderno')).toBeInTheDocument()
     expect(screen.queryByText('Português')).not.toBeInTheDocument()
 
-    // cria um caderno solto e move para a pasta
     await u.click(screen.getByRole('button', { name: /novo/i }))
     await u.click(screen.getByRole('menuitem', { name: /novo caderno/i }))
     await u.type(screen.getByLabelText('Nome'), 'Direito')
@@ -178,7 +172,6 @@ describe('pastas (modo local de desenvolvimento)', () => {
     expect(await screen.findByText('2 cadernos')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 3, name: 'Direito' })).not.toBeInTheDocument()
 
-    // excluir a pasta devolve os cadernos para a raiz
     await u.click(screen.getByRole('button', { name: 'Opções da pasta' }))
     await u.click(screen.getByRole('menuitem', { name: 'Excluir pasta' }))
     expect(screen.getByText(/não serão apagados/)).toBeInTheDocument()
@@ -192,7 +185,6 @@ describe('pastas (modo local de desenvolvimento)', () => {
 describe('rodapé: Minhas pastas | Meus cadernos | PDF\'s', () => {
   it('cada lista mostra só o seu tipo, e a página inicial continua igual', async () => {
     const u = userEvent.setup()
-    // dados prontos: 1 pasta com 1 caderno, 1 caderno solto e 1 PDF
     const { createFolder, createNotebook, createPdfNotebook } = await import('../db/repo')
     const ti = await createFolder('local', 'TI')
     await createNotebook('local', { title: 'Redes', paper: 'grid', folderId: ti.id })
@@ -202,20 +194,17 @@ describe('rodapé: Minhas pastas | Meus cadernos | PDF\'s', () => {
     localStorage.setItem('caderno.localMode', '1')
     renderApp('/', { client: null, localModeAllowed: true })
 
-    // página inicial: pasta + itens soltos (Redes fica dentro da pasta)
     expect(await screen.findByRole('heading', { level: 1, name: 'Meus cadernos' })).toBeInTheDocument()
     expect(await screen.findByRole('heading', { level: 2, name: 'Pastas' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 3, name: 'Rascunhos' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 3, name: 'Edital' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 3, name: 'Redes' })).not.toBeInTheDocument()
-    // PDFs não ficam entre os cadernos: vão para "PDF's"
     const cadernos = screen.getByRole('region', { name: 'Cadernos' })
     const pdfs = screen.getByRole('region', { name: "PDF's" })
     expect(within(cadernos).getByRole('heading', { level: 3, name: 'Rascunhos' })).toBeInTheDocument()
     expect(within(cadernos).queryByRole('heading', { level: 3, name: 'Edital' })).not.toBeInTheDocument()
     expect(within(pdfs).getByRole('heading', { level: 3, name: 'Edital' })).toBeInTheDocument()
     expect(within(pdfs).getByText("PDF's", { selector: 'h2' })).toBeInTheDocument()
-    // a pasta conta cadernos e PDFs separados
     expect(screen.getByText('1 caderno · 1 PDF')).toBeInTheDocument()
 
     const go = async (item: string) => {
@@ -240,7 +229,6 @@ describe('rodapé: Minhas pastas | Meus cadernos | PDF\'s', () => {
     expect(screen.getByRole('heading', { level: 3, name: 'Prova 2023' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 3, name: 'Rascunhos' })).not.toBeInTheDocument()
 
-    // + Novo mostra só o que faz sentido na lista de PDFs
     await u.click(screen.getByRole('button', { name: /novo/i }))
     expect(screen.getByRole('menuitem', { name: /abrir novo pdf/i })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: /nova pasta/i })).not.toBeInTheDocument()
@@ -268,7 +256,6 @@ describe('favoritos', () => {
     await u.click(screen.getByRole('button', { name: 'Favoritar Rascunhos' }))
     await u.click(screen.getByRole('button', { name: 'Favoritar Edital' }))
 
-    // aparece em Favoritos e continua na seção de sempre
     const favs = await screen.findByRole('region', { name: 'Favoritos' })
     expect(await within(favs).findByRole('heading', { level: 3, name: 'Edital' })).toBeInTheDocument()
     expect(within(favs).getByRole('heading', { level: 3, name: 'Rascunhos' })).toBeInTheDocument()
@@ -277,7 +264,6 @@ describe('favoritos', () => {
     expect(within(screen.getByRole('region', { name: "PDF's" })).getByRole('heading', { level: 3, name: 'Edital' })).toBeInTheDocument()
     expect(within(favs).getByRole('button', { name: 'Tirar Rascunhos dos favoritos' })).toHaveAttribute('aria-pressed', 'true')
 
-    // caderno dentro de pasta: favorita pela lista "Meus cadernos" e aparece em Favoritos no rodapé
     const nav = () => within(screen.getByRole('navigation', { name: 'Navegação' }))
     await u.click(nav().getByRole('link', { name: 'Meus cadernos' }))
     await u.click(await screen.findByRole('button', { name: 'Favoritar Redes' }))
@@ -288,7 +274,6 @@ describe('favoritos', () => {
     }
     expect(screen.queryByRole('heading', { level: 3, name: 'Diário' })).not.toBeInTheDocument()
 
-    // tirar a estrela remove só de Favoritos
     await u.click(screen.getByRole('button', { name: 'Tirar Redes dos favoritos' }))
     await vi.waitFor(() => expect(screen.queryByRole('heading', { level: 3, name: 'Redes' })).not.toBeInTheDocument())
     await u.click(nav().getByRole('link', { name: 'Meus cadernos' }))
@@ -308,15 +293,12 @@ describe('importar caderno: somente PDF', () => {
     const importar = screen.getByRole('button', { name: 'Importar' })
     expect(importar).toBeDisabled()
 
-    // imagem renomeada para .pdf: o conteúdo denuncia
     await u.upload(input, new File(['\x89PNG\r\n'], 'foto.pdf', { type: 'application/pdf' }))
     expect(await screen.findByText(/não é um PDF/)).toBeInTheDocument()
     expect(importar).toBeDisabled()
-    // texto comum
     await u.upload(input, new File(['ola'], 'notas.txt', { type: 'text/plain' }))
     expect(importar).toBeDisabled()
 
-    // PDF de verdade
     await u.upload(input, new File(['%PDF-1.7\n%...'], 'Caderno de Física.pdf', { type: 'application/pdf' }))
     expect(await screen.findByText('Caderno de Física.pdf')).toBeInTheDocument()
     expect(screen.getByLabelText('Nome')).toHaveValue('Caderno de Física')

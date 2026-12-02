@@ -20,7 +20,6 @@ type Gesture =
   | {
       kind: 'erase'
       pointerId: number
-      /** Traços tocados pela borracha (versão original) e o que sobrou de cada um. */
       originals: Map<string, PageElement>
       pieces: Map<string, StrokeData[]>
       last: Vec
@@ -29,7 +28,6 @@ type Gesture =
   | { kind: 'move'; pointerId: number; startX: number; startY: number; result: PageElement[] | null }
   | { kind: 'resize'; pointerId: number; bounds: Rect; corner: Corner; textOnly: boolean; result: PageElement[] | null }
 
-/** Raio (em px de tela) da área de toque da alça de redimensionar. */
 const HANDLE_HIT_PX = 22
 
 const EMPTY: PageElement[] = []
@@ -64,10 +62,8 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
   const scale = renderScale(page.width, page.height, zoom, window.devicePixelRatio || 1)
 
   const gesture = useRef<Gesture | null>(null)
-  // posição da caneta pairando (Apple Pencil com hover) ou do mouse, para mostrar a borracha
   const hover = useRef<Vec | null>(null)
   const frame = useRef(0)
-  // Versão provisória dos itens selecionados enquanto são movidos ou redimensionados
   const [preview, setPreview] = useState<PageElement[] | null>(null)
   const [hidden, setHidden] = useState<Set<string>>(NO_IDS)
 
@@ -83,7 +79,6 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
     elementsRef.current = elements
   }, [elements])
 
-  // Fundo: folha (lisa/quadriculada) ou página do PDF
   useEffect(() => {
     const canvas = bgRef.current
     if (!visible || !canvas) return
@@ -116,7 +111,6 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
     canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height)
   }, [])
 
-  // Tinta já gravada
   useEffect(() => {
     const canvas = inkRef.current
     if (!visible || !canvas) return
@@ -132,7 +126,6 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
     if (!gesture.current) clearLive()
   }, [visible, scale, page.width, page.height, elements, hidden, dragging, selectedIds, clearLive])
 
-  // Camada "ao vivo": traço em andamento, laço e itens sendo movidos
   const renderLive = useCallback(() => {
     frame.current = 0
     const canvas = liveRef.current
@@ -197,7 +190,6 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
     return [Math.round(x * 100) / 100, Math.round(y * 100) / 100, Math.round(p * 1000) / 1000]
   }
 
-  /** Passa a borracha de `g.last` até (x, y), em passos curtos para não pular trechos. */
   function eraseTo(g: Extract<Gesture, { kind: 'erase' }>, x: number, y: number) {
     const radius = eraserSize / 2
     const [lx, ly] = g.last
@@ -208,7 +200,6 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
       const cy = ly + ((y - ly) * s) / steps
       for (const el of elementsRef.current) {
         if (el.data.type === 'text') {
-          // texto não dá para cortar ao meio: encostou, a caixa inteira sai
           if (!g.originals.has(el.id) && rectContains(textBounds(el.data), cx, cy, radius)) {
             g.originals.set(el.id, el)
             g.pieces.set(el.id, [])
@@ -329,11 +320,9 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
     gesture.current = null
 
     if (g.kind === 'draw') {
-      // cópia "congelada": o cache de Path2D usa a identidade do objeto
       const data: StrokeData = { ...g.data, points: g.data.points.slice() }
       commit([{ before: null, after: makeElement(page, data) }])
     } else if (g.kind === 'erase') {
-      // cada traço tocado sai inteiro e volta como os pedaços que sobraram (mesma camada/z)
       const changes = [...g.originals.values()].flatMap((orig) => [
         { before: orig, after: null },
         ...(g.pieces.get(orig.id) ?? []).map((data) => ({ before: null, after: { ...makeElement(page, data), z: orig.z } })),
@@ -344,7 +333,6 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
     } else if (g.kind === 'marquee') {
       clearLive()
       const r = rectFromPoints(g.start, g.end)
-      // toque rápido (sem arrastar) seleciona o item embaixo da caneta
       const tiny = r.width < 4 && r.height < 4
       const ids = tiny
         ? [topElementAt(elements, g.start[0], g.start[1], 6 / zoom)?.id].filter((id): id is string => !!id)
@@ -421,7 +409,6 @@ export function PageView({ page, zoom, pdf, pageNumber }: Props) {
   )
 }
 
-/** pdf.js só é carregado quando um PDF é aberto. */
 async function renderPdfPageLazy(doc: PdfDoc, index: number, canvas: HTMLCanvasElement, scale: number) {
   const { renderPdfPage } = await import('../pdf/pdf')
   return renderPdfPage(doc, index, canvas, scale)

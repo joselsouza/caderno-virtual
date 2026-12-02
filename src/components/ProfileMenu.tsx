@@ -12,7 +12,6 @@ function Avatar({ url, name, size }: { url: string | null; name: string; size: n
   return <span className="avatar initials" style={{ width: size, height: size, fontSize: size * 0.4 }} aria-hidden="true">{initials}</span>
 }
 
-/** Foto e nome do usuário; o submenu mostra a conta e o Sair. A navegação fica no rodapé (BottomNav). */
 export function ProfileMenu() {
   const { user, signOut } = useAuth()
   const [open, setOpen] = useState(false)

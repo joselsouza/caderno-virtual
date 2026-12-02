@@ -28,7 +28,6 @@ function writePanelPref(open: boolean) {
   try {
     localStorage.setItem(PANEL_KEY, open ? '1' : '0')
   } catch {
-    /* sem armazenamento: só não lembra a escolha */
   }
 }
 
@@ -71,7 +70,6 @@ export function NotebookPage() {
     })
   }
 
-  // Descobre qual página está visível (a que ocupa o terço de cima da tela)
   const updateCurrent = useCallback(() => {
     const el = scrollRef.current
     if (!el) return
@@ -107,7 +105,6 @@ export function NotebookPage() {
     const top = node.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - 16
     el.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
     setCurrentPage(index)
-    // Em tela estreita o painel cobre a folha: fecha depois de escolher
     if (window.matchMedia('(max-width: 700px)').matches) setPanelOpen(false)
   }
 
@@ -137,8 +134,6 @@ export function NotebookPage() {
     return () => useDoc.getState().reset()
   }, [id])
 
-  // Abre o PDF de fundo (local; se não houver, baixa do Supabase)
-  // PDF importado ou caderno importado de um PDF: as páginas usam o PDF como fundo
   const pdfId = notebook?.pdfId ?? null
   useEffect(() => {
     if (!pdfId) return
@@ -162,7 +157,6 @@ export function NotebookPage() {
     }
   }, [pdfId, mode, user])
 
-
   const [exporting, setExporting] = useState(false)
   async function handleExport() {
     const { notebook: nb, pages: pgs, elements } = useDoc.getState()
@@ -174,7 +168,6 @@ export function NotebookPage() {
         pdfBytes = await getPdfData(nb.pdfId)
         if (!pdfBytes && supabase && mode === 'supabase' && user) pdfBytes = await downloadPdf(supabase, user.id, nb.pdfId)
       }
-      // pdf-lib só é carregado quando alguém exporta
       const [{ exportNotebookPdf, exportFileName, downloadPdf: save }, { canvasGlyphRenderer }] = await Promise.all([
         import('../pdf/exportPdf'),
         import('../pdf/glyphCanvas'),
@@ -188,7 +181,6 @@ export function NotebookPage() {
     }
   }
 
-  // Zoom inicial: página na largura da tela
   useEffect(() => {
     const el = scrollRef.current
     if (status !== 'ready' || !el || fitted.current === id || pages.length === 0) return
@@ -197,7 +189,6 @@ export function NotebookPage() {
     setZoom(Math.min(1.6, (el.clientWidth - 32) / widest))
   }, [status, pages, id, setZoom])
 
-  // Atalhos de teclado (teclado do iPad ou computador)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement
@@ -220,7 +211,6 @@ export function NotebookPage() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  // Caneta não rola a página; dois dedos fazem zoom (pinça)
   useEffect(() => {
     const el = scrollRef.current
     const content = pagesRef.current

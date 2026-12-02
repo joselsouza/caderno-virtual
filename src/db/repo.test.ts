@@ -177,7 +177,6 @@ describe('importar caderno (de um PDF)', () => {
     await addPage(nb)
     const pages = await listPages(nb.id)
     expect(pages.map((p) => [p.index, p.pdfPageIndex])).toEqual([[0, 0], [1, 1], [2, null]])
-    // aparece entre os cadernos, não entre os PDFs
     expect((await listNotebooks('u1')).find((n) => n.id === nb.id)?.kind).toBe('notebook')
   })
 })

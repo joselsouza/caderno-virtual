@@ -1,7 +1,3 @@
-/**
- * UUID v4. `crypto.randomUUID` só existe em contexto seguro (HTTPS ou localhost);
- * ao abrir pelo IP da rede no iPad (http://192.168…) usamos getRandomValues, que funciona em qualquer contexto.
- */
 export function newId(): string {
   if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
   const b = crypto.getRandomValues(new Uint8Array(16))

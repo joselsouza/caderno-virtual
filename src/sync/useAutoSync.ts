@@ -6,10 +6,8 @@ import { syncNow } from './sync'
 import { useSyncStore } from './syncStore'
 
 const INTERVAL_MS = 30_000
-/** Depois de uma falha de rede, tenta de novo logo (o iPad corta a rede de apps em segundo plano). */
 const RETRY_MS = 5_000
 
-/** Sincroniza ao entrar, a cada 30 s, ao voltar a conexão, ao sair e ao voltar para o app. */
 export function useAutoSync() {
   const { user, mode } = useAuth()
   const userId = mode === 'supabase' ? user?.id : undefined

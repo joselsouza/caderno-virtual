@@ -1,7 +1,6 @@
 import { NavLink } from 'react-router-dom'
 import { Icon, type IconName } from './Icon'
 
-/** Rótulo curto na tela (cabe no iPhone); o nome completo vai para o leitor de tela. */
 const LINKS: { to: string; label: string; name: string; icon: IconName }[] = [
   { to: '/', label: 'Início', name: 'Início', icon: 'book' },
   { to: '/pastas', label: 'Pastas', name: 'Minhas pastas', icon: 'folder' },
@@ -10,7 +9,6 @@ const LINKS: { to: string; label: string; name: string; icon: IconName }[] = [
   { to: '/pdfs', label: "PDF's", name: "PDF's", icon: 'file' },
 ]
 
-/** Menu fixo no rodapé das telas da biblioteca. */
 export function BottomNav() {
   return (
     <nav className="bottom-nav" aria-label="Navegação">

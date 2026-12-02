@@ -46,7 +46,6 @@ function TextEditor({ initial, style, onDone }: { initial: string; style: React.
 
   useEffect(() => {
     registerTextEditor(finish)
-    // foco depois do toque da caneta terminar, senão o iPad não abre o teclado
     const t = setTimeout(() => ref.current?.focus(), 0)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -71,9 +70,7 @@ interface Props {
   page: Page
   elements: PageElement[]
   zoom: number
-  /** Versões provisórias (mover/redimensionar) que substituem o elemento na tela. */
   overrides: Map<string, PageElement> | null
-  /** Itens escondidos enquanto a borracha passa (somem antes do commit). */
   hidden: Set<string>
 }
 

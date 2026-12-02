@@ -12,7 +12,6 @@ declare global {
   }
 }
 
-/** Avisa a rede de segurança do index.html que o app montou (desliga o "recarregar se não abrir"). */
 function Mounted() {
   useEffect(() => {
     window.__meuCadernoMounted = true

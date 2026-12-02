@@ -8,7 +8,6 @@ import { useClickOutside } from './useClickOutside'
 const labels = { idle: 'Sincronizado', syncing: 'Sincronizando…', error: 'Erro ao sincronizar', offline: 'Sem conexão' }
 const timeFmt = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' })
 
-/** Selo de sincronização. Tocar mostra o detalhe (no iPad não existe "passar o mouse"). */
 export function SyncBadge() {
   const { mode } = useAuth()
   const status = useSyncStore((s) => s.status)
