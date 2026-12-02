@@ -18,3 +18,8 @@ dist
 
 # Scripts do banco (ficam só neste computador)
 supabase/
+
+# Testes (ficam só neste computador)
+*.test.ts
+*.test.tsx
+src/test/
